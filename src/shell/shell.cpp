@@ -40,7 +40,7 @@ int Shell::run(){
   environment_.set(L"PATH",searchPath+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
  while(running_){
   auto current=paths_.current_directory().wstring();auto home=environment_.get(L"USERPROFILE");
-  if(!home.empty()&&current.compare(0,home.size(),home)==0&&(current.size()==home.size()||current[home.size()]==L'\\\\'||current[home.size()]==L'/')){current=L"~"+current.substr(home.size());}
+  if(!home.empty()&&current.compare(0,home.size(),home)==0&&(current.size()==home.size()||current[home.size()]==L'\\'||current[home.size()]==L'/')){current=L"~"+current.substr(home.size());}
   std::replace(current.begin(),current.end(),L'\\',L'/');
   auto user=environment_.get(L"USERNAME");if(user.empty())user=L"user";
   std::wcout<<user<<L"@MY2S "<<current<<L" $ ";
