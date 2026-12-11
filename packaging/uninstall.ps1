@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 $installRoot = Join-Path $env:LOCALAPPDATA "Programs\MY2S"
-$bin = Join-Path $installRoot "bin"
+$bin = Join-Path $installRoot "bin"\n$toolchainBin = Join-Path $installRoot "toolchain\\bin"
 
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($userPath) {
