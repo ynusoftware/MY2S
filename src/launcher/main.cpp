@@ -179,7 +179,7 @@ int openTabby(const fs::path& root) {
     fs::create_directories(home, ec);
     fs::create_directories(data, ec);
     if (ec) {
-        std::wcerr << L"my2s: cannot create MY2S user directories: " << ec.message().c_str() << L"\n";
+        std::wcerr << L"my2s: cannot create MY2S user directories.\n";
         return 1;
     }
 
@@ -199,9 +199,9 @@ int openTabby(const fs::path& root) {
         << "    name: MYSH\n"
         << "    icon: fas fa-terminal\n"
         << "    options:\n"
-        << "      command: " << yamlQuote(bin / L"mysh.exe") << "\n"
+        << "      command: " << yamlQuote((bin / L"mysh.exe").wstring()) << "\n"
         << "      args: []\n"
-        << "      cwd: " << yamlQuote(home) << "\n"
+        << "      cwd: " << yamlQuote(home.wstring()) << "\n"
         << "      env:\n"
         << "        HOME: " << yamlQuote(home) << "\n"
         << "        USERPROFILE: " << yamlQuote(home) << "\n"
