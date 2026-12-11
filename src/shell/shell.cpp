@@ -29,6 +29,9 @@ void Shell::execute_line(const std::wstring& line){
 }
 int Shell::run(){
  std::wstring module(32768,L'\0');DWORD length=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));
- if(length&&length<module.size()){module.resize(length);auto bin=std::filesystem::path(module).parent_path();auto toolchainBin=bin.parent_path()/L"toolchain"/L"bin";\n  std::wstring searchPath=bin.wstring()+L";";\n  if(std::filesystem::exists(toolchainBin))searchPath+=toolchainBin.wstring()+L";";\n  environment_.set(L"PATH",searchPath+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
+ if(length&&length<module.size()){module.resize(length);auto bin=std::filesystem::path(module).parent_path();auto toolchainBin=bin.parent_path()/L"toolchain"/L"bin";
+  std::wstring searchPath=bin.wstring()+L";";
+  if(std::filesystem::exists(toolchainBin))searchPath+=toolchainBin.wstring()+L";";
+  environment_.set(L"PATH",searchPath+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
  while(running_){std::wcout<<paths_.current_directory().wstring()<<L"> ";std::wstring line;if(!std::getline(std::wcin,line))break;execute_line(line);}return last_exit_code_;}
 }
