@@ -12,6 +12,12 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+option(MY2S_STATIC_WINDOWS_RUNTIME "Statically link MinGW/Clang runtime libraries into MY2S executables" ON)
+if(WIN32 AND MY2S_STATIC_WINDOWS_RUNTIME AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  # Avoid requiring libgcc/libstdc++/winpthread DLLs on end-user machines.
+  # Windows system DLLs (kernel32, user32, shell32, etc.) remain OS dependencies.
+  add_link_options(-static -static-libgcc -static-libstdc++)
+endif()
 set(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT FALSE)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 option(MY2S_BUILD_YSEDIT "Build YSEdit" ON)
