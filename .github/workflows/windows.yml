@@ -1,7 +1,7 @@
 name: MY2S Native Windows x64
 on:
   push:
-    branches: [main, feature/tabby-native-no-msys2]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
