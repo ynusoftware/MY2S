@@ -78,7 +78,7 @@ MYSH v0.1 is a small native command shell, not a POSIX shell: pipelines, redirec
 The portable packager accepts a standalone LLVM-MinGW toolchain and a native Windows tools bundle with git, cmake, make, and gcc subfolders. It downloads and verifies the official Tabby portable-x64 release automatically. It prompts for a custom .ico file and applies it to the generated MY2S Terminal.lnk shortcut (the shortcut's icon; Tabby's signed application binary is left untouched).
 
 ```powershell
-.\packaging\build-portable.ps1 -ToolchainRoot "C:\tools\llvm-mingw" -NativeToolsRoot "C:\tools\my2s-native" -TabbyRoot "C:\tools\tabby-portable" -IconPath "C:\branding\my2s.ico"
+.\packaging\build-portable.ps1 -ToolchainRoot "C:\tools\llvm-mingw" -NativeToolsRoot "C:\tools\my2s-native" -IconPath "C:\branding\my2s.ico"
 ```
 
 The packager rejects msys-2.0.dll, cygwin1.dll, bash.exe, and mintty.exe anywhere in the staged package. The Git bundle must therefore be a native Windows Git build without an MSYS runtime.
