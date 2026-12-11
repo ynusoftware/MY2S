@@ -4,6 +4,7 @@
 #include "my2s/parser.hpp"
 #include "my2s/editor.hpp"
 #include <iostream>
+#include <algorithm>
 namespace my2s {
 std::wstring Shell::expand(const std::wstring& in)const{std::wstring out;for(size_t i=0;i<in.size();){if(in[i]==L'%'){auto end=in.find(L'%',i+1);if(end!=std::wstring::npos){out+=environment_.get(in.substr(i+1,end-i-1));i=end+1;continue;}}out+=in[i++];}return out;}
 void Shell::execute_line(const std::wstring& line){
@@ -37,5 +38,12 @@ int Shell::run(){
   if(std::filesystem::exists(toolchainBin))searchPath+=toolchainBin.wstring()+L";";
   if(std::filesystem::exists(msysBin))searchPath+=msysBin.wstring()+L";";
   environment_.set(L"PATH",searchPath+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
- while(running_){std::wcout<<paths_.current_directory().wstring()<<L"> ";std::wstring line;if(!std::getline(std::wcin,line))break;execute_line(line);}return last_exit_code_;}
+ while(running_){
+  auto current=paths_.current_directory().wstring();auto home=environment_.get(L"USERPROFILE");
+  if(!home.empty()&&current.compare(0,home.size(),home)==0){current=L"~"+current.substr(home.size());}
+  std::replace(current.begin(),current.end(),L'\\',L'/');
+  auto user=environment_.get(L"USERNAME");if(user.empty())user=L"user";
+  std::wcout<<user<<L"@MY2S "<<current<<L" $ ";
+  std::wstring line;if(!std::getline(std::wcin,line))break;execute_line(line);
+ }return last_exit_code_;}
 }
