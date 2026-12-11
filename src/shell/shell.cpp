@@ -88,8 +88,8 @@ void Shell::execute_line(const std::wstring& line) {
             std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
                 auto left = a.path().filename().wstring();
                 auto right = b.path().filename().wstring();
-                std::transform(left.begin(), left.end(), left.begin(), towlower);
-                std::transform(right.begin(), right.end(), right.begin(), towlower);
+                std::transform(left.begin(), left.end(), left.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+                std::transform(right.begin(), right.end(), right.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
                 return left < right;
             });
             for (const auto& entry : entries) {
