@@ -187,6 +187,9 @@ int openTabby(const fs::path& root) {
         return 1;
     }
     out << "version: 1\n"
+        << "enableWelcomeTab: false\n"
+        << "recoverTabs: false\n"
+        << "enableAutomaticUpdates: false\n"
         << "terminal:\n"
         << "  profile: my2s-mysh\n"
         << "  showBuiltinProfiles: false\n"
