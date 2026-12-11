@@ -17,7 +17,7 @@ jobs:
         with:
           msystem: MSYS
           update: true
-          install: bash coreutils diffutils findutils grep sed tar gzip less
+          install: bash coreutils diffutils findutils grep sed tar gzip less git make cmake mingw-w64-x86_64-gcc
       - name: Download and verify portable Alacritty
         shell: pwsh
         run: |

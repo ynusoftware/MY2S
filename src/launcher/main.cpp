@@ -9,7 +9,7 @@
 #include <utility>
 namespace {
 std::wstring quote(const std::wstring& value){if(value.find_first_of(L" \t\n\v\"")==std::wstring::npos)return value;std::wstring out=L"\"";size_t slashes=0;for(wchar_t c:value){if(c==L'\\'){++slashes;continue;}if(c==L'\"'){out.append(slashes*2+1,L'\\');out+=c;}else{out.append(slashes,L'\\');out+=c;}slashes=0;}out.append(slashes*2,L'\\');out+=L'\"';return out;}
-void usage(){std::wcout<<L"MY2S 0.1.0 - native Windows development environment\n\nUsage: my2s [shell mysh|bash|edit|build|ypp|y|shay|ishai] [arguments...]\n\n  shell [mysh|bash]  Start a shell (default: mysh)\n  edit [files...]   Open YSEdit\n  build [args...]   Run YComp\n  ypp [args...]      Run Y++\n  y [args...]        Run Y_\n  shay [args...]     Run Shay compiler\n  ishai [args...]    Run Shay interpreter\n  help               Show help\n";}
+void usage(){MessageBoxW(nullptr,L"MY2S 0.1.0 - native Windows development environment\n\nUsage: my2s [shell mysh|bash|edit|build|ypp|y|shay|ishai] [arguments...]\n\n  shell [mysh|bash]  Start a shell (default: mysh)\n  edit [files...]   Open YSEdit\n  build [args...]   Run YComp\n  ypp [args...]      Run Y++\n  y [args...]        Run Y_\n  shay [args...]     Run Shay compiler\n  ishai [args...]    Run Shay interpreter\n  help               Show help",L"MY2S Help",MB_OK|MB_ICONINFORMATION);}
 int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& args,const std::filesystem::path& runtimeBin){
  if(!std::filesystem::exists(exe)){std::wcerr<<L"my2s: integrated tool missing: "<<exe.wstring()<<L"\n";return 127;}
  std::wstring command=quote(exe.wstring());for(const auto& arg:args)command+=L" "+quote(arg);
@@ -51,11 +51,17 @@ int main(){
    auto terminal=prefix/L"runtime"/L"terminal"/L"alacritty.exe";
    auto shellExe=which==L"bash"?(prefix/L"runtime"/L"msys2"/L"usr"/L"bin"/L"bash.exe"):(bin/L"mysh.exe");
    auto config=prefix/L"config"/L"alacritty.toml";
+   wchar_t userName[256]{};DWORD userNameSize=static_cast<DWORD>(std::size(userName));
+   if(!GetUserNameW(userName,&userNameSize)||userName[0]==L'\0')wcscpy_s(userName,L"default");
+   auto home=prefix/L"home"/userName;std::error_code homeError;std::filesystem::create_directories(home,homeError);
+   if(homeError){std::wcerr<<L"my2s: cannot create home directory: "<<home.wstring()<<L"\n";LocalFree(argv);return 1;}
+   SetEnvironmentVariableW(L"HOME",home.c_str());SetEnvironmentVariableW(L"USERPROFILE",home.c_str());SetEnvironmentVariableW(L"MY2S_HOME",home.c_str());
+   auto mingwBin=prefix/L"runtime"/L"mingw64"/L"bin";
+   if(std::filesystem::exists(mingwBin)){DWORD n=GetEnvironmentVariableW(L"PATH",nullptr,0);std::vector<wchar_t> old(n?n:1);if(n)GetEnvironmentVariableW(L"PATH",old.data(),n);std::wstring p=mingwBin.wstring()+L";"+(n?std::wstring(old.data()):L"");SetEnvironmentVariableW(L"PATH",p.c_str());}
    if(!std::filesystem::exists(terminal)){std::wcerr<<L"my2s: bundled Alacritty terminal is missing. Reinstall MY2S.\\n";LocalFree(argv);return 127;}
    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
-   std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",std::filesystem::current_path().wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
+   std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",home.wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
    if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
-   FreeConsole();
    result=launch(terminal,terminalArgs,bin);
    LocalFree(argv);return result;
   }else{std::wcerr<<L"my2s: shell must be mysh or bash\\n";LocalFree(argv);return 2;}

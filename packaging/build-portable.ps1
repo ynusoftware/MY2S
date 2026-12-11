@@ -63,6 +63,18 @@ foreach ($required in @("bash.exe", "msys-2.0.dll")) {
 }
 $destinationMsys = Join-Path $OutputDir "runtime\\msys2"
 New-Item -ItemType Directory -Force -Path $destinationMsys | Out-Null
+# Bundle MSYS2 userland utilities (Git, GNU Make, CMake) and the native
+# MinGW-w64 GCC toolchain. These are separate from the LLVM-MinGW Clang toolchain.
+$mingwSource = Join-Path $Msys2Root "mingw64"
+foreach ($required in @("bin\\gcc.exe", "bin\\g++.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $mingwSource $required))) {
+        throw "MSYS2 MinGW-w64 GCC is missing: $required. Install mingw-w64-x86_64-gcc."
+    }
+}
+$destinationMingw = Join-Path $OutputDir "runtime\\mingw64"
+Copy-Item -LiteralPath $mingwSource -Destination $destinationMingw -Recurse -Force
+$homeRoot = Join-Path $OutputDir "home"
+New-Item -ItemType Directory -Force -Path (Join-Path $homeRoot "default") | Out-Null
 foreach ($directory in @("usr\\bin", "usr\\lib", "usr\\share", "etc")) {
     $source = Join-Path $Msys2Root $directory
     if (Test-Path -LiteralPath $source) {
@@ -79,6 +91,23 @@ $configDir = Join-Path $OutputDir "config"
 New-Item -ItemType Directory -Force -Path $configDir | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "alacritty.toml") -Destination (Join-Path $configDir "alacritty.toml") -Force
 
+# Fail packaging early if any requested developer command is absent.
+foreach ($tool in @("git.exe", "make.exe", "cmake.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Msys2Root "usr\\bin\\$tool"))) {
+        throw "Bundled MSYS2 userland is missing usr\\bin\\$tool."
+    }
+}
+foreach ($tool in @("gcc.exe", "g++.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $destinationMingw "bin\\$tool"))) {
+        throw "Bundled MinGW-w64 toolchain is missing bin\\$tool."
+    }
+}
+foreach ($tool in @("clang.exe", "clang++.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $destinationToolchain "bin\\$tool"))) {
+        throw "Bundled LLVM-MinGW toolchain is missing bin\\$tool."
+    }
+}
+
 $requiredApps = @("my2s.exe", "mysh.exe", "ysedit.exe", "ycomp.exe", "gy++.exe", "gyy.exe", "shlang.exe", "ishai.exe")
 $bin = Join-Path $OutputDir "bin"
 foreach ($app in $requiredApps) {
@@ -89,6 +118,7 @@ foreach ($app in $requiredApps) {
 
 Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
-Write-Host "Bundled compiler toolchain: $destinationToolchain"
+Write-Host "Bundled compiler toolchains: LLVM-MinGW (Clang) and MSYS2 MinGW-w64 (GCC/G++)"
+Write-Host "Bundled tools: Git, GNU Make, CMake, GCC, G++, and Clang." -ForegroundColor Green
 Write-Host "Bundled terminal: Alacritty; bundled shell: Bash; no separate MSYS2 installation is required." -ForegroundColor Green
 Write-Host "Test this folder on a clean Windows x64 machine before creating MY2S-Setup.exe."
