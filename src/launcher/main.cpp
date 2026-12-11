@@ -20,9 +20,9 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
  auto oldPath=getEnv(L"PATH"),oldShay=getEnv(L"SHAY_STDLIB"),oldYArchive=getEnv(L"Y_RUNTIME_ARCHIVE"),oldYInclude=getEnv(L"Y_RUNTIME_INCLUDE_DIR"),oldYpp=getEnv(L"GYPP_RUNTIME_LIBRARY");
  SetEnvironmentVariableW(L"PATH",(runtimeBin.wstring()+L";"+oldPath.first).c_str());
  auto shayLib=prefix/L"share"/L"shay"/L"siil";if(std::filesystem::exists(shayLib))SetEnvironmentVariableW(L"SHAY_STDLIB",shayLib.c_str());
- auto yArchive=prefix/L"ylib"/L"runtime"/L"yruntime.lib";if(std::filesystem::exists(yArchive))SetEnvironmentVariableW(L"Y_RUNTIME_ARCHIVE",yArchive.c_str());
+ auto yArchive=prefix/L"ylib"/L"runtime"/L"libyruntime.a";if(std::filesystem::exists(yArchive))SetEnvironmentVariableW(L"Y_RUNTIME_ARCHIVE",yArchive.c_str());
  auto yInclude=prefix/L"include"/L"y_";if(std::filesystem::exists(yInclude))SetEnvironmentVariableW(L"Y_RUNTIME_INCLUDE_DIR",yInclude.c_str());
- auto yppArchive=prefix/L"ylib"/L"runtime"/L"ypp_runtime.lib";if(std::filesystem::exists(yppArchive))SetEnvironmentVariableW(L"GYPP_RUNTIME_LIBRARY",yppArchive.c_str());
+ auto yppArchive=prefix/L"ylib"/L"runtime"/L"libypp_runtime.a";if(std::filesystem::exists(yppArchive))SetEnvironmentVariableW(L"GYPP_RUNTIME_LIBRARY",yppArchive.c_str());
  BOOL started=CreateProcessW(exe.c_str(),mutableCommand.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&startup,&process);
  DWORD error=started?0:GetLastError();
  auto restore=[](const wchar_t* name,const std::pair<std::wstring,bool>& value){SetEnvironmentVariableW(name,value.second?value.first.c_str():nullptr);};
