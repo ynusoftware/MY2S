@@ -1,6 +1,5 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
     [string]$ToolchainRoot,
 
     [Parameter(Mandatory = $true)]
@@ -14,6 +13,28 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Locate a standalone LLVM-MinGW installation automatically when no path is supplied.
+if (-not $ToolchainRoot) {
+    $searchRoots = @(
+        (Split-Path -Parent $PSScriptRoot),
+        $HOME,
+        (Join-Path $env:SystemDrive "\Tools"),
+        (Join-Path $env:SystemDrive "\"),
+        $env:TEMP
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } |
+        Select-Object -Unique
+    $toolchainCandidates = foreach ($root in $searchRoots) {
+        Get-ChildItem -LiteralPath $root -Directory -Recurse -Filter "*llvm-mingw*" -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "bin\clang.exe") }
+    }
+    $toolchainCandidate = $toolchainCandidates | Select-Object -First 1
+    if (-not $toolchainCandidate) {
+        throw "Could not find an LLVM-MinGW folder. Place it in C:\Tools or under your user/repository folder, or pass -ToolchainRoot."
+    }
+    $ToolchainRoot = $toolchainCandidate.FullName
+    Write-Host "Found LLVM-MinGW: $ToolchainRoot" -ForegroundColor Green
+}
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
 $NativeToolsRoot = (Resolve-Path -LiteralPath $NativeToolsRoot).Path
 if (-not $TabbyRoot) {
@@ -21,15 +42,24 @@ if (-not $TabbyRoot) {
     $tabbyArchive = Join-Path $env:TEMP "tabby-$tabbyVersion-portable-x64.zip"
     $tabbyUrl = "https://github.com/Eugeny/tabby/releases/download/v$tabbyVersion/tabby-$tabbyVersion-portable-x64.zip"
     $tabbySha256 = "56de045fbb5a74d586903367d3f7227276d538281b0068d8132de3318cdd5019"
-    Write-Host "Downloading Tabby portable x64 v$tabbyVersion..."
-    Invoke-WebRequest -Uri $tabbyUrl -OutFile $tabbyArchive
+    if (-not (Test-Path -LiteralPath $tabbyArchive -PathType Leaf)) {
+        Write-Host "Downloading Tabby portable x64 v$tabbyVersion..."
+        Invoke-WebRequest -Uri $tabbyUrl -OutFile $tabbyArchive
+    } else {
+        Write-Host "Reusing cached Tabby archive: $tabbyArchive" -ForegroundColor Green
+    }
     $actualTabbyHash = (Get-FileHash -LiteralPath $tabbyArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualTabbyHash -ne $tabbySha256) { throw "Tabby portable archive SHA-256 mismatch." }
+    if ($actualTabbyHash -ne $tabbySha256) { throw "Tabby portable archive SHA-256 mismatch. Delete the cached ZIP and rerun to download a clean copy." }
     $tabbyExtract = Join-Path $env:TEMP "MY2S-Tabby-$tabbyVersion"
-    if (Test-Path -LiteralPath $tabbyExtract) { Remove-Item -LiteralPath $tabbyExtract -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path $tabbyExtract | Out-Null
-    Expand-Archive -LiteralPath $tabbyArchive -DestinationPath $tabbyExtract -Force
-    $tabbyExecutable = Get-ChildItem -LiteralPath $tabbyExtract -Filter "Tabby.exe" -File -Recurse | Select-Object -First 1
+    $cachedTabbyExe = Get-ChildItem -LiteralPath $tabbyExtract -Filter "Tabby.exe" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cachedTabbyExe) {
+        Write-Host "Reusing extracted Tabby: $($cachedTabbyExe.Directory.FullName)" -ForegroundColor Green
+        $tabbyExecutable = $cachedTabbyExe
+    } else {
+        New-Item -ItemType Directory -Force -Path $tabbyExtract | Out-Null
+        Expand-Archive -LiteralPath $tabbyArchive -DestinationPath $tabbyExtract -Force
+        $tabbyExecutable = Get-ChildItem -LiteralPath $tabbyExtract -Filter "Tabby.exe" -File -Recurse | Select-Object -First 1
+    }
     if (-not $tabbyExecutable) { throw "Tabby.exe was not found in the verified portable archive." }
     $TabbyRoot = $tabbyExecutable.Directory.FullName
 } else {
@@ -49,20 +79,17 @@ $forbidden = Get-ChildItem -LiteralPath $ToolchainRoot -Filter "msys-2.0.dll" -F
 if ($forbidden) { throw "Toolchain contains msys-2.0.dll. MY2S must not package an MSYS runtime." }
 
 $nativeLayout = @{
-    Git   = Join-Path $NativeToolsRoot "git"
     CMake = Join-Path $NativeToolsRoot "cmake"
     Make  = Join-Path $NativeToolsRoot "make"
     GCC   = Join-Path $NativeToolsRoot "gcc"
 }
-$gitExe = @((Join-Path $nativeLayout.Git "cmd\git.exe"), (Join-Path $nativeLayout.Git "bin\git.exe")) |
-    Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 $cmakeExe = Join-Path $nativeLayout.CMake "bin\cmake.exe"
 $makeExe = Join-Path $nativeLayout.Make "bin\make.exe"
 $gccExe = Join-Path $nativeLayout.GCC "bin\gcc.exe"
 $gxxExe = Join-Path $nativeLayout.GCC "bin\g++.exe"
-foreach ($required in @($gitExe, $cmakeExe, $makeExe, $gccExe, $gxxExe)) {
-    if (-not $required -or -not (Test-Path -LiteralPath $required)) {
-        throw "Native tools bundle is incomplete. Expected git\cmd\git.exe (or git\bin\git.exe), cmake\bin\cmake.exe, make\bin\make.exe, gcc\bin\gcc.exe and gcc\bin\g++.exe under $NativeToolsRoot."
+foreach ($required in @($cmakeExe, $makeExe, $gccExe, $gxxExe)) {
+    if (-not (Test-Path -LiteralPath $required)) {
+        throw "Native tools bundle is incomplete. Expected cmake\bin\cmake.exe, make\bin\make.exe, gcc\bin\gcc.exe and gcc\bin\g++.exe under $NativeToolsRoot. Git is optional and is not bundled."
     }
 }
 $tabbyExe = Join-Path $TabbyRoot "Tabby.exe"
@@ -93,7 +120,7 @@ if ($LASTEXITCODE -ne 0) { throw "CMake install failed with exit code $LASTEXITC
 Copy-Item -LiteralPath $ToolchainRoot -Destination (Join-Path $OutputDir "toolchain") -Recurse -Force
 $runtimeTools = Join-Path $OutputDir "runtime\tools"
 New-Item -ItemType Directory -Force -Path $runtimeTools | Out-Null
-foreach ($name in @("git", "cmake", "make", "gcc")) {
+foreach ($name in @("cmake", "make", "gcc")) {
     Copy-Item -LiteralPath $nativeLayout[$name.Substring(0,1).ToUpper()+$name.Substring(1)] -Destination (Join-Path $runtimeTools $name) -Recurse -Force
 }
 
@@ -145,7 +172,7 @@ if (-not (Test-Path -LiteralPath $tabbyExe)) { throw "Tabby was not staged corre
 Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
 Write-Host "Terminal: bundled portable Tabby; MYSH is its configured default shell." -ForegroundColor Green
-Write-Host "Native tools: Git, CMake, GNU Make, GCC/G++, and LLVM-MinGW Clang/Clang++." -ForegroundColor Green
+Write-Host "Native tools: CMake, GNU Make, GCC/G++, and LLVM-MinGW Clang/Clang++. Git is not bundled." -ForegroundColor Green
 Write-Host "MSYS2, Cygwin, Bash, and Mintty runtime files: none." -ForegroundColor Green
 Write-Host "Custom Tabby icon: $IconPath" -ForegroundColor Green
 Write-Host "Test the package on a clean Windows x64 machine before creating MY2S-Setup.exe."
