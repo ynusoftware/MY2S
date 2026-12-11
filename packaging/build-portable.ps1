@@ -6,7 +6,6 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$NativeToolsRoot,
 
-    [Parameter(Mandatory = $true)]
     [string]$TabbyRoot,
 
     [string]$BuildDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "build"),
@@ -17,7 +16,25 @@ param(
 $ErrorActionPreference = "Stop"
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
 $NativeToolsRoot = (Resolve-Path -LiteralPath $NativeToolsRoot).Path
-$TabbyRoot = (Resolve-Path -LiteralPath $TabbyRoot).Path
+if (-not $TabbyRoot) {
+    $tabbyVersion = "1.0.238"
+    $tabbyArchive = Join-Path $env:TEMP "tabby-$tabbyVersion-portable-x64.zip"
+    $tabbyUrl = "https://github.com/Eugeny/tabby/releases/download/v$tabbyVersion/tabby-$tabbyVersion-portable-x64.zip"
+    $tabbySha256 = "56de045fbb5a74d586903367d3f7227276d538281b0068d8132de3318cdd5019"
+    Write-Host "Downloading Tabby portable x64 v$tabbyVersion..."
+    Invoke-WebRequest -Uri $tabbyUrl -OutFile $tabbyArchive
+    $actualTabbyHash = (Get-FileHash -LiteralPath $tabbyArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualTabbyHash -ne $tabbySha256) { throw "Tabby portable archive SHA-256 mismatch." }
+    $tabbyExtract = Join-Path $env:TEMP "MY2S-Tabby-$tabbyVersion"
+    if (Test-Path -LiteralPath $tabbyExtract) { Remove-Item -LiteralPath $tabbyExtract -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $tabbyExtract | Out-Null
+    Expand-Archive -LiteralPath $tabbyArchive -DestinationPath $tabbyExtract -Force
+    $tabbyExecutable = Get-ChildItem -LiteralPath $tabbyExtract -Filter "Tabby.exe" -File -Recurse | Select-Object -First 1
+    if (-not $tabbyExecutable) { throw "Tabby.exe was not found in the verified portable archive." }
+    $TabbyRoot = $tabbyExecutable.Directory.FullName
+} else {
+    $TabbyRoot = (Resolve-Path -LiteralPath $TabbyRoot).Path
+}
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 $toolBin = Join-Path $ToolchainRoot "bin"
