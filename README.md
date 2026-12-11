@@ -58,7 +58,7 @@ To open the integrated shell, run `my2s` or `mysh`. To remove MY2S, run the inst
 
 Built-ins: `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. It supports quoted arguments, Windows path separators, and `%NAME%` variable expansion. Native executables are resolved through PATH. The integrated aliases `edit`, `build`, `ypp`, `y`, `shay`, and `ishai` are available directly inside MYSH.
 
-Bash is not bundled; if installed separately, it can be started with `my2s shell bash`.
+MY2S bundles Mintty and the MSYS2 Bash runtime. The launcher opens MYSH in a separate Mintty window, not a Windows console. Bash can also be started with `my2s shell bash`.
 
 ## YSEdit integration
 
