@@ -1,0 +1,48 @@
+[general]
+live_config_reload = true
+
+[window]
+title = "MY2S"
+dynamic_title = false
+dimensions = { columns = 110, lines = 32 }
+padding = { x = 10, y = 8 }
+opacity = 1.0
+startup_mode = "Windowed"
+
+[font]
+size = 11.5
+normal = { family = "Consolas", style = "Regular" }
+bold = { family = "Consolas", style = "Bold" }
+italic = { family = "Consolas", style = "Italic" }
+bold_italic = { family = "Consolas", style = "Bold Italic" }
+
+[scrolling]
+history = 10000
+multiplier = 3
+
+[cursor]
+style = { shape = "Block", blinking = "Off" }
+
+[colors.primary]
+background = "#101010"
+foreground = "#d8d8d8"
+
+[colors.normal]
+black = "#151515"
+red = "#e06c75"
+green = "#98c379"
+yellow = "#e5c07b"
+blue = "#61afef"
+magenta = "#c678dd"
+cyan = "#56b6c2"
+white = "#abb2bf"
+
+[colors.bright]
+black = "#5c6370"
+red = "#e06c75"
+green = "#98c379"
+yellow = "#e5c07b"
+blue = "#61afef"
+magenta = "#c678dd"
+cyan = "#56b6c2"
+white = "#ffffff"

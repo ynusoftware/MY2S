@@ -17,12 +17,15 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
  STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
  auto prefix=runtimeBin.filename()==L"bin"?runtimeBin.parent_path():runtimeBin.parent_path().parent_path();
  auto getEnv=[](const wchar_t* name){DWORD n=GetEnvironmentVariableW(name,nullptr,0);std::vector<wchar_t> value(n?n:1);if(n)GetEnvironmentVariableW(name,value.data(),n);return std::pair<std::wstring,bool>{n?std::wstring(value.data()):L"",n!=0};};
- auto oldPath=getEnv(L"PATH"),oldShay=getEnv(L"SHAY_STDLIB"),oldYArchive=getEnv(L"Y_RUNTIME_ARCHIVE"),oldYInclude=getEnv(L"Y_RUNTIME_INCLUDE_DIR"),oldYpp=getEnv(L"GYPP_RUNTIME_LIBRARY");
+ auto oldPath=getEnv(L"PATH"),oldShay=getEnv(L"SHAY_STDLIB"),oldYArchive=getEnv(L"Y_RUNTIME_ARCHIVE"),oldYInclude=getEnv(L"Y_RUNTIME_INCLUDE_DIR"),oldYpp=getEnv(L"GYPP_RUNTIME_LIBRARY"),oldMsystem=getEnv(L"MSYSTEM"),oldChere=getEnv(L"CHERE_INVOKING"),oldPathType=getEnv(L"MSYS2_PATH_TYPE");
  auto toolchainBin=prefix/L"toolchain"/L"bin";
+ auto msysBin=prefix/L"runtime"/L"msys2"/L"usr"/L"bin";
  std::wstring combinedPath=runtimeBin.wstring()+L";";
  if(std::filesystem::exists(toolchainBin))combinedPath+=toolchainBin.wstring()+L";";
+ if(std::filesystem::exists(msysBin))combinedPath+=msysBin.wstring()+L";";
  combinedPath+=oldPath.first;
  SetEnvironmentVariableW(L"PATH",combinedPath.c_str());
+ SetEnvironmentVariableW(L"MSYSTEM",L"MSYS");SetEnvironmentVariableW(L"CHERE_INVOKING",L"1");SetEnvironmentVariableW(L"MSYS2_PATH_TYPE",L"inherit");
  auto shayLib=prefix/L"share"/L"shay"/L"siil";if(std::filesystem::exists(shayLib))SetEnvironmentVariableW(L"SHAY_STDLIB",shayLib.c_str());
  auto yArchive=prefix/L"ylib"/L"runtime"/L"libyruntime.a";if(std::filesystem::exists(yArchive))SetEnvironmentVariableW(L"Y_RUNTIME_ARCHIVE",yArchive.c_str());
  auto yInclude=prefix/L"include"/L"y_";if(std::filesystem::exists(yInclude))SetEnvironmentVariableW(L"Y_RUNTIME_INCLUDE_DIR",yInclude.c_str());
@@ -30,7 +33,7 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
  BOOL started=CreateProcessW(exe.c_str(),mutableCommand.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&startup,&process);
  DWORD error=started?0:GetLastError();
  auto restore=[](const wchar_t* name,const std::pair<std::wstring,bool>& value){SetEnvironmentVariableW(name,value.second?value.first.c_str():nullptr);};
- restore(L"PATH",oldPath);restore(L"SHAY_STDLIB",oldShay);restore(L"Y_RUNTIME_ARCHIVE",oldYArchive);restore(L"Y_RUNTIME_INCLUDE_DIR",oldYInclude);restore(L"GYPP_RUNTIME_LIBRARY",oldYpp);
+ restore(L"PATH",oldPath);restore(L"SHAY_STDLIB",oldShay);restore(L"Y_RUNTIME_ARCHIVE",oldYArchive);restore(L"Y_RUNTIME_INCLUDE_DIR",oldYInclude);restore(L"GYPP_RUNTIME_LIBRARY",oldYpp);restore(L"MSYSTEM",oldMsystem);restore(L"CHERE_INVOKING",oldChere);restore(L"MSYS2_PATH_TYPE",oldPathType);
  if(!started){std::wcerr<<L"my2s: CreateProcessW failed ("<<error<<L")\n";return 126;}
  WaitForSingleObject(process.hProcess,INFINITE);DWORD code=1;GetExitCodeProcess(process.hProcess,&code);
  CloseHandle(process.hThread);CloseHandle(process.hProcess);return static_cast<int>(code);
@@ -43,13 +46,19 @@ int main(){
  std::wstring tool;int result=0;
  if(command==L"shell"){
   std::wstring which=argc>first?argv[first++]:L"mysh";
-  if(which==L"mysh")tool=L"mysh.exe";
-  else if(which==L"bash"){
-   DWORD n=SearchPathW(nullptr,L"bash.exe",nullptr,0,nullptr,nullptr);
-   if(!n){std::wcerr<<L"my2s: bash.exe was not found on PATH. Install Bash or select mysh.\n";LocalFree(argv);return 127;}
-   std::vector<wchar_t> bashPath(n+1);SearchPathW(nullptr,L"bash.exe",nullptr,static_cast<DWORD>(bashPath.size()),bashPath.data(),nullptr);
-   result=launch(bashPath.data(),{L"--login"},bin);LocalFree(argv);return result;
-  }else{std::wcerr<<L"my2s: shell must be mysh or bash\n";LocalFree(argv);return 2;}
+  if(which==L"mysh"||which==L"bash"){
+   auto prefix=bin.parent_path();
+   auto terminal=prefix/L"runtime"/L"terminal"/L"alacritty.exe";
+   auto shellExe=which==L"bash"?(prefix/L"runtime"/L"msys2"/L"usr"/L"bin"/L"bash.exe"):(bin/L"mysh.exe");
+   auto config=prefix/L"config"/L"alacritty.toml";
+   if(!std::filesystem::exists(terminal)){std::wcerr<<L"my2s: bundled Alacritty terminal is missing. Reinstall MY2S.\\n";LocalFree(argv);return 127;}
+   if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
+   std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",std::filesystem::current_path().wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
+   if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
+   FreeConsole();
+   result=launch(terminal,terminalArgs,bin);
+   LocalFree(argv);return result;
+  }else{std::wcerr<<L"my2s: shell must be mysh or bash\\n";LocalFree(argv);return 2;}
  }else if(command==L"edit")tool=L"ysedit.exe";
  else if(command==L"build")tool=L"ycomp.exe";
  else if(command==L"ypp")tool=L"gy++.exe";

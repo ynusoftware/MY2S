@@ -3,12 +3,20 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ToolchainRoot,
 
+    [Parameter(Mandatory = $true)]
+    [string]$Msys2Root,
+
+    [Parameter(Mandatory = $true)]
+    [string]$AlacrittyExe,
+
     [string]$BuildDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "build"),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\\MY2S")
 )
 
 $ErrorActionPreference = "Stop"
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
+$Msys2Root = (Resolve-Path -LiteralPath $Msys2Root).Path
+$AlacrittyExe = (Resolve-Path -LiteralPath $AlacrittyExe).Path
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 $toolBin = Join-Path $ToolchainRoot "bin"
@@ -45,6 +53,32 @@ if ($LASTEXITCODE -ne 0) { throw "CMake install failed with exit code $LASTEXITC
 $destinationToolchain = Join-Path $OutputDir "toolchain"
 Copy-Item -LiteralPath $ToolchainRoot -Destination $destinationToolchain -Recurse -Force
 
+# Bundle the MSYS2 runtime/userland needed by Bash. End users do not need an
+# independently installed MSYS2 environment.
+$msysBin = Join-Path $Msys2Root "usr\\bin"
+foreach ($required in @("bash.exe", "msys-2.0.dll")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $msysBin $required))) {
+        throw "Bundled Bash runtime is missing usr\\bin\\$required"
+    }
+}
+$destinationMsys = Join-Path $OutputDir "runtime\\msys2"
+New-Item -ItemType Directory -Force -Path $destinationMsys | Out-Null
+foreach ($directory in @("usr\\bin", "usr\\lib", "usr\\share", "etc")) {
+    $source = Join-Path $Msys2Root $directory
+    if (Test-Path -LiteralPath $source) {
+        $destination = Join-Path $destinationMsys $directory
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+        Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
+    }
+}
+
+$terminalDir = Join-Path $OutputDir "runtime\\terminal"
+New-Item -ItemType Directory -Force -Path $terminalDir | Out-Null
+Copy-Item -LiteralPath $AlacrittyExe -Destination (Join-Path $terminalDir "alacritty.exe") -Force
+$configDir = Join-Path $OutputDir "config"
+New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "alacritty.toml") -Destination (Join-Path $configDir "alacritty.toml") -Force
+
 $requiredApps = @("my2s.exe", "mysh.exe", "ysedit.exe", "ycomp.exe", "gy++.exe", "gyy.exe", "shlang.exe", "ishai.exe")
 $bin = Join-Path $OutputDir "bin"
 foreach ($app in $requiredApps) {
@@ -56,4 +90,5 @@ foreach ($app in $requiredApps) {
 Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
 Write-Host "Bundled compiler toolchain: $destinationToolchain"
-Write-Host "No MSYS2 runtime is included. Test this folder on a clean Windows x64 machine before creating MY2S-Setup.exe."
+Write-Host "Bundled terminal: Alacritty; bundled shell: Bash; no separate MSYS2 installation is required." -ForegroundColor Green
+Write-Host "Test this folder on a clean Windows x64 machine before creating MY2S-Setup.exe."
