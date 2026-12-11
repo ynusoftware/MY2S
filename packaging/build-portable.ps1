@@ -97,6 +97,10 @@ foreach ($tool in @("clang.exe", "clang++.exe")) {
     }
 }
 
+# Keep the user-facing launcher at the package root for installers.
+$rootLauncher = Join-Path $OutputDir "my2s.exe"
+Copy-Item -LiteralPath (Join-Path $OutputDir "bin\\my2s.exe") -Destination $rootLauncher -Force
+
 $requiredApps = @("my2s.exe", "mysh.exe", "ysedit.exe", "ycomp.exe", "gy++.exe", "gyy.exe", "shlang.exe", "ishai.exe")
 $bin = Join-Path $OutputDir "bin"
 foreach ($app in $requiredApps) {
