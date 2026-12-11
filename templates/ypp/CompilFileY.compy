@@ -1,0 +1,8 @@
+YPP -> gy++
+SRC -> main.ysrpp
+OUT -> app.exe
+
+!$all > !#(OUT)
+
+!#(OUT) > !#(SRC)
+	!#(YPP) !#(SRC) -o !#(OUT)
