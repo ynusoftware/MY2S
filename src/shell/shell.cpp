@@ -1,0 +1,34 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "my2s/shell.hpp"
+#include "my2s/parser.hpp"
+#include "my2s/editor.hpp"
+#include <iostream>
+namespace my2s {
+std::wstring Shell::expand(const std::wstring& in)const{std::wstring out;for(size_t i=0;i<in.size();){if(in[i]==L'%'){auto end=in.find(L'%',i+1);if(end!=std::wstring::npos){out+=environment_.get(in.substr(i+1,end-i-1));i=end+1;continue;}}out+=in[i++];}return out;}
+void Shell::execute_line(const std::wstring& line){
+ ParsedCommand c;std::wstring error;if(!parse_command_line(line,c,error)){std::wcerr<<L"mysh: "<<error<<L"\n";last_exit_code_=2;return;}if(c.name.empty())return;
+ for(auto& a:c.arguments)a=expand(a);
+ if(c.name==L"edit")prepare_editor_configuration();
+ if(c.name==L"exit"){running_=false;if(!c.arguments.empty())try{last_exit_code_=std::stoi(c.arguments[0]);}catch(...){last_exit_code_=2;}return;}
+ if(c.name==L"echo"){for(size_t i=0;i<c.arguments.size();++i)std::wcout<<(i?L" ":L"")<<c.arguments[i];std::wcout<<L"\n";last_exit_code_=0;return;}
+ if(c.name==L"pwd"){std::wcout<<paths_.current_directory().wstring()<<L"\n";last_exit_code_=0;return;}
+ if(c.name==L"cd"){std::wstring p=c.arguments.empty()?environment_.get(L"USERPROFILE"):c.arguments[0];if(!paths_.change_directory(p)){std::wcerr<<L"mysh: cd: cannot access "<<p<<L"\n";last_exit_code_=1;}else last_exit_code_=0;return;}
+ if(c.name==L"set"){if(c.arguments.empty()){for(const auto& v:environment_.all())std::wcout<<v.first<<L"="<<v.second<<L"\n";}else{auto s=c.arguments[0].find(L'=');if(s==std::wstring::npos){std::wcerr<<L"usage: set NAME=VALUE\n";last_exit_code_=2;return;}environment_.set(c.arguments[0].substr(0,s),c.arguments[0].substr(s+1));}last_exit_code_=0;return;}
+ if(c.name==L"unset"){if(c.arguments.empty()){std::wcerr<<L"usage: unset NAME\n";last_exit_code_=2;}else{environment_.unset(c.arguments[0]);last_exit_code_=0;}return;}
+ if(c.name==L"clear"){std::wcout<<L"\x1b[2J\x1b[H";last_exit_code_=0;return;}
+ if(c.name==L"which"){if(c.arguments.empty()){std::wcerr<<L"usage: which COMMAND\n";last_exit_code_=2;return;}std::wstring n=c.arguments[0];if(n.find(L'.')==std::wstring::npos)n+=L".exe";auto p=paths_.resolve(n);if(p){std::wcout<<p->wstring()<<L"\n";last_exit_code_=0;}else{std::wcerr<<L"mysh: command not found: "<<c.arguments[0]<<L"\n";last_exit_code_=1;}return;}
+ if(c.name==L"help"){std::wcout<<L"mysh built-ins: cd pwd echo set unset clear which help exit\nMY2S tools: edit build ypp y shay ishai\n";last_exit_code_=0;return;}
+ std::wstring exe;
+ if(c.name==L"edit")exe=L"ysedit.exe";else if(c.name==L"build")exe=L"ycomp.exe";else if(c.name==L"ypp")exe=L"gy++.exe";else if(c.name==L"y")exe=L"gyy.exe";else if(c.name==L"shay")exe=L"shlang.exe";else if(c.name==L"ishai")exe=L"ishai.exe";else exe=c.name;
+ if(exe.find(L'.')==std::wstring::npos)exe+=L".exe";
+ auto resolved=paths_.resolve(exe);
+ if(!resolved){std::wstring module(32768,L'\0');DWORD len=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));if(len&&len<module.size()){module.resize(len);auto sibling=std::filesystem::path(module).parent_path()/exe;if(std::filesystem::exists(sibling))resolved=sibling;}}
+ if(!resolved){std::wcerr<<L"mysh: command not found: "<<c.name<<L"\n";last_exit_code_=127;return;}
+ auto result=processes_.execute(resolved->wstring(),c.arguments);last_exit_code_=static_cast<int>(result.exit_code);if(result.error)std::wcerr<<L"mysh: process launch failed ("<<result.error<<L")\n";
+}
+int Shell::run(){
+ std::wstring module(32768,L'\0');DWORD length=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));
+ if(length&&length<module.size()){module.resize(length);auto bin=std::filesystem::path(module).parent_path();environment_.set(L"PATH",bin.wstring()+L";"+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
+ while(running_){std::wcout<<paths_.current_directory().wstring()<<L"> ";std::wstring line;if(!std::getline(std::wcin,line))break;execute_line(line);}return last_exit_code_;}
+}

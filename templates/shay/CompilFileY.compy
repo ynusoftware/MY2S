@@ -1,0 +1,8 @@
+SHLANG -> shlang
+SRC -> main.shay
+OUT -> app.exe
+
+!$all > !#(OUT)
+
+!#(OUT) > !#(SRC)
+	!#(SHLANG) -o !#(OUT) !#(SRC)

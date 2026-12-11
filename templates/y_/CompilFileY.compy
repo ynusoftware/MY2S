@@ -1,0 +1,8 @@
+YCOMP -> gyy
+SRC -> main.ysrc
+OUT -> app.exe
+
+!$all > !#(OUT)
+
+!#(OUT) > !#(SRC)
+	!#(YCOMP) !#(SRC) -o !#(OUT)

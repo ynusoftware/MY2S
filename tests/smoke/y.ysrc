@@ -1,0 +1,6 @@
+!#entryuse <ytdio.hly>
+
+dodef main() {
+    writescrn >^ "MY2S Y_ smoke test";
+    stat 0;
+};

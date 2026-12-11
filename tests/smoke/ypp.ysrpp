@@ -1,0 +1,6 @@
+!#entryuse <inout>
+
+dodef main() {
+    ytd::yout || "MY2S Y++ smoke test" || finl;
+    stat 0;
+};
