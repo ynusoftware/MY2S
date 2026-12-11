@@ -46,6 +46,7 @@ if(TARGET gyy)
  add_dependencies(my2s_yruntime gyy_runtime_assets)
  target_include_directories(my2s_yruntime PRIVATE "${y_source_SOURCE_DIR}/src")
  set_target_properties(my2s_yruntime PROPERTIES OUTPUT_NAME yruntime)
+ target_include_directories(gyy PRIVATE "${y_source_SOURCE_DIR}/src")
  target_compile_definitions(gyy PRIVATE
   GY_Y_RUNTIME_ARCHIVE="$<TARGET_FILE:my2s_yruntime>"
  )
