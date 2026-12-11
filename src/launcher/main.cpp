@@ -41,7 +41,9 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
 }
 int main(){
  int argc=0;wchar_t** argv=CommandLineToArgvW(GetCommandLineW(),&argc);if(!argv)return 2;
- const auto bin=std::filesystem::path(argv[0]).parent_path();int first=1;std::wstring command=L"shell";if(argc>1){command=argv[1];first=2;}
+ const auto executableDir=std::filesystem::path(argv[0]).parent_path();
+ const auto bin=std::filesystem::exists(executableDir/L"bin"/L"mysh.exe")?executableDir/L"bin":executableDir;
+ int first=1;std::wstring command=L"shell";if(argc>1){command=argv[1];first=2;}
  if(command==L"help"||command==L"--help"||command==L"-h"){usage();LocalFree(argv);return 0;}
  std::wstring tool;int result=0;
  if(command==L"shell"){
