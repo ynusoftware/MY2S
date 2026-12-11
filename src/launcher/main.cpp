@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shellapi.h>
+#include "my2s/editor.hpp"
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -17,5 +18,6 @@ int main(){
  std::wstring tool;int result=0;
  if(cmd==L"shell"){std::wstring which=argc>first?argv[first++]:L"mysh";if(which==L"mysh")tool=L"mysh.exe";else if(which==L"bash"){DWORD n=SearchPathW(nullptr,L"bash.exe",nullptr,0,nullptr,nullptr);if(!n){std::wcerr<<L"my2s: bash.exe was not found on PATH. Install Bash or select mysh.\n";LocalFree(argv);return 127;}std::vector<wchar_t>b(n+1);SearchPathW(nullptr,L"bash.exe",nullptr,static_cast<DWORD>(b.size()),b.data(),nullptr);result=launch(b.data(),{L"--login"});LocalFree(argv);return result;}else{std::wcerr<<L"my2s: shell must be mysh or bash\n";LocalFree(argv);return 2;}}
  else if(cmd==L"edit")tool=L"ysedit.exe";else if(cmd==L"build")tool=L"ycomp.exe";else if(cmd==L"ypp")tool=L"gy++.exe";else if(cmd==L"y")tool=L"gyy.exe";else if(cmd==L"shay")tool=L"shlang.exe";else if(cmd==L"ishai")tool=L"ishai.exe";else{std::wcerr<<L"my2s: unknown command "<<cmd<<L"\n";usage();LocalFree(argv);return 2;}
+ if(cmd==L"edit")my2s::prepare_editor_configuration();
  std::vector<std::wstring> args;for(int i=first;i<argc;++i)args.emplace_back(argv[i]);result=launch(bin/tool,args);LocalFree(argv);return result;
 }
