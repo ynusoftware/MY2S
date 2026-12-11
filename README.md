@@ -19,13 +19,13 @@ The five integrated tools are fetched from their real upstream repositories at v
 
 ## Build from source
 
-Requirements: Windows x86_64, Visual Studio 2022 C++ build tools and Windows SDK, ClangCL, LLVM command-line tools, CMake 3.24+, and Git.
+Requirements: Windows x86_64, standalone LLVM-MinGW UCRT toolchain (Clang/LLD), Ninja, CMake 3.24+, and Git. No Visual Studio IDE or Visual Studio generator is required.
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-cpack --config build/CPackConfig.cmake -C Release -G ZIP
+cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu -DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cpack --config build/CPackConfig.cmake -G ZIP
 ```
 
 The build fetches pinned upstream source repositories on first configure. The Windows CI workflow builds the integrated targets and runs MY2S unit tests plus native Y++, Y_, and Shay compile/run smoke tests.
