@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $installRoot = Join-Path $env:LOCALAPPDATA "Programs\MY2S"
-$bin = Join-Path $installRoot "bin"
+$bin = Join-Path $installRoot "bin"\n$toolchainBin = Join-Path $installRoot "toolchain\\bin"
 
 New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
 Get-ChildItem -LiteralPath $packageRoot -Force | Where-Object { $_.Name -notin @("install.ps1", "uninstall.ps1") } | ForEach-Object {
