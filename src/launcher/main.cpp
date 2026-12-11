@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <iterator>
 
 namespace fs = std::filesystem;
 
@@ -68,10 +69,6 @@ std::pair<std::wstring, bool> getEnv(const wchar_t* name) {
 
 void restoreEnv(const wchar_t* name, const std::pair<std::wstring, bool>& value) {
     SetEnvironmentVariableW(name, value.second ? value.first.c_str() : nullptr);
-}
-
-std::wstring makePath(const fs::path& path) {
-    return path.wstring();
 }
 
 void configureEnvironment(const fs::path& root, const fs::path& bin, const fs::path& home) {
@@ -203,7 +200,7 @@ int openTabby(const fs::path& root) {
         << "      args: []\n"
         << "      cwd: " << yamlQuote(home.wstring()) << "\n"
         << "      env:\n"
-        << "        HOME: " << yamlQuote(home) << "\n"
+        << "        HOME: " << yamlQuote(home.wstring()) << "\n"
         << "        USERPROFILE: " << yamlQuote(home) << "\n"
         << "        MY2S_HOME: " << yamlQuote(home) << "\n";
     out.close();
@@ -242,7 +239,7 @@ int openTabby(const fs::path& root) {
 }
 }
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     int parsedArgc = 0;
     wchar_t** parsedArgv = CommandLineToArgvW(GetCommandLineW(), &parsedArgc);
     if (!parsedArgv) return 2;
