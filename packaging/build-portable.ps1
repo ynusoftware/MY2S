@@ -4,114 +4,130 @@ param(
     [string]$ToolchainRoot,
 
     [Parameter(Mandatory = $true)]
-    [string]$Msys2Root,
+    [string]$NativeToolsRoot,
+
+    [Parameter(Mandatory = $true)]
+    [string]$TabbyRoot,
 
     [string]$BuildDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "build"),
-    [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\\MY2S")
+    [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\MY2S"),
+    [string]$IconPath
 )
 
 $ErrorActionPreference = "Stop"
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
-$Msys2Root = (Resolve-Path -LiteralPath $Msys2Root).Path
+$NativeToolsRoot = (Resolve-Path -LiteralPath $NativeToolsRoot).Path
+$TabbyRoot = (Resolve-Path -LiteralPath $TabbyRoot).Path
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 $toolBin = Join-Path $ToolchainRoot "bin"
 
-# Require a redistributable LLVM-MinGW-style toolchain, not an MSYS2 prefix.
+# The portable environment must not contain an MSYS/Cygwin runtime.
 foreach ($tool in @("clang.exe", "clang++.exe", "ld.lld.exe", "llvm-ar.exe")) {
     if (-not (Test-Path -LiteralPath (Join-Path $toolBin $tool))) {
-        throw ("Portable toolchain is missing bin\\{0}: {1}" -f $tool, $ToolchainRoot)
+        throw ("Standalone LLVM-MinGW is missing bin\{0}: {1}" -f $tool, $ToolchainRoot)
     }
 }
-$msysRuntime = Get-ChildItem -LiteralPath $ToolchainRoot -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
-if ($msysRuntime) {
-    throw "The selected toolchain contains msys-2.0.dll. Do not bundle an MSYS2 installation; provide a standalone LLVM-MinGW toolchain."
+$forbidden = Get-ChildItem -LiteralPath $ToolchainRoot -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
+if ($forbidden) { throw "Toolchain contains msys-2.0.dll. MY2S must not package an MSYS runtime." }
+
+$nativeLayout = @{
+    Git   = Join-Path $NativeToolsRoot "git"
+    CMake = Join-Path $NativeToolsRoot "cmake"
+    Make  = Join-Path $NativeToolsRoot "make"
+    GCC   = Join-Path $NativeToolsRoot "gcc"
 }
+$gitExe = @((Join-Path $nativeLayout.Git "cmd\git.exe"), (Join-Path $nativeLayout.Git "bin\git.exe")) |
+    Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+$cmakeExe = Join-Path $nativeLayout.CMake "bin\cmake.exe"
+$makeExe = Join-Path $nativeLayout.Make "bin\make.exe"
+$gccExe = Join-Path $nativeLayout.GCC "bin\gcc.exe"
+$gxxExe = Join-Path $nativeLayout.GCC "bin\g++.exe"
+foreach ($required in @($gitExe, $cmakeExe, $makeExe, $gccExe, $gxxExe)) {
+    if (-not $required -or -not (Test-Path -LiteralPath $required)) {
+        throw "Native tools bundle is incomplete. Expected git\cmd\git.exe (or git\bin\git.exe), cmake\bin\cmake.exe, make\bin\make.exe, gcc\bin\gcc.exe and gcc\bin\g++.exe under $NativeToolsRoot."
+    }
+}
+$tabbyExe = Join-Path $TabbyRoot "Tabby.exe"
+if (-not (Test-Path -LiteralPath $tabbyExe)) {
+    throw "TabbyRoot must be the extracted Tabby portable-x64 folder containing Tabby.exe."
+}
+if (-not $IconPath) {
+    $IconPath = Read-Host "Enter the full path to the MY2S .ico file to apply to the Tabby launcher"
+}
+if ([IO.Path]::GetExtension($IconPath) -ine ".ico" -or -not (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    throw "A valid .ico file is required. Supply -IconPath or enter an existing .ico file when prompted."
+}
+$IconPath = (Resolve-Path -LiteralPath $IconPath).Path
+
 $cache = Join-Path $BuildDir "CMakeCache.txt"
-if (-not (Test-Path -LiteralPath $cache)) {
-    throw "No CMake build found at $BuildDir. Build MY2S first."
-}
+if (-not (Test-Path -LiteralPath $cache)) { throw "No CMake build found at $BuildDir. Build MY2S first." }
 $cacheText = Get-Content -LiteralPath $cache -Raw
 if ($cacheText -notmatch "MY2S_STATIC_WINDOWS_RUNTIME:BOOL=ON") {
     throw "Reconfigure MY2S with -DMY2S_STATIC_WINDOWS_RUNTIME=ON and rebuild before packaging."
 }
 
-if (Test-Path -LiteralPath $OutputDir) {
-    Remove-Item -LiteralPath $OutputDir -Recurse -Force
-}
+if (Test-Path -LiteralPath $OutputDir) { Remove-Item -LiteralPath $OutputDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
 $cmake = Get-Command cmake.exe -ErrorAction SilentlyContinue
-if (-not $cmake) { throw "cmake.exe was not found on PATH." }
+if (-not $cmake) { throw "A host cmake.exe is required to run the CMake install step." }
 & $cmake.Source --install $BuildDir --prefix $OutputDir
 if ($LASTEXITCODE -ne 0) { throw "CMake install failed with exit code $LASTEXITCODE." }
 
-$destinationToolchain = Join-Path $OutputDir "toolchain"
-Copy-Item -LiteralPath $ToolchainRoot -Destination $destinationToolchain -Recurse -Force
-
-# Bundle the MSYS2 runtime/userland needed by Bash. End users do not need an
-# independently installed MSYS2 environment.
-$msysBin = Join-Path $Msys2Root "usr\\bin"
-foreach ($required in @("bash.exe", "msys-2.0.dll", "mintty.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $msysBin $required))) {
-        throw "Bundled Bash runtime is missing usr\\bin\\$required"
-    }
-}
-$destinationMsys = Join-Path $OutputDir "runtime\\msys2"
-New-Item -ItemType Directory -Force -Path $destinationMsys | Out-Null
-# Bundle MSYS2 userland utilities (Git, GNU Make, CMake) and the native
-# MinGW-w64 GCC toolchain. These are separate from the LLVM-MinGW Clang toolchain.
-$mingwSource = Join-Path $Msys2Root "mingw64"
-foreach ($required in @("bin\\gcc.exe", "bin\\g++.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $mingwSource $required))) {
-        throw "MSYS2 MinGW-w64 GCC is missing: $required. Install mingw-w64-x86_64-gcc."
-    }
-}
-$destinationMingw = Join-Path $OutputDir "runtime\\mingw64"
-Copy-Item -LiteralPath $mingwSource -Destination $destinationMingw -Recurse -Force
-$homeRoot = Join-Path $OutputDir "home"
-New-Item -ItemType Directory -Force -Path (Join-Path $homeRoot "default") | Out-Null
-foreach ($directory in @("usr\\bin", "usr\\lib", "usr\\share", "etc")) {
-    $source = Join-Path $Msys2Root $directory
-    if (Test-Path -LiteralPath $source) {
-        $destination = Join-Path $destinationMsys $directory
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
-        Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
-    }
+Copy-Item -LiteralPath $ToolchainRoot -Destination (Join-Path $OutputDir "toolchain") -Recurse -Force
+$runtimeTools = Join-Path $OutputDir "runtime\tools"
+New-Item -ItemType Directory -Force -Path $runtimeTools | Out-Null
+foreach ($name in @("git", "cmake", "make", "gcc")) {
+    Copy-Item -LiteralPath $nativeLayout[$name.Substring(0,1).ToUpper()+$name.Substring(1)] -Destination (Join-Path $runtimeTools $name) -Recurse -Force
 }
 
-# Fail packaging early if any requested developer command is absent.
-foreach ($tool in @("git.exe", "make.exe", "cmake.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $Msys2Root "usr\\bin\\$tool"))) {
-        throw "Bundled MSYS2 userland is missing usr\\bin\\$tool."
-    }
-}
-foreach ($tool in @("gcc.exe", "g++.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $destinationMingw "bin\\$tool"))) {
-        throw "Bundled MinGW-w64 toolchain is missing bin\\$tool."
-    }
-}
-foreach ($tool in @("clang.exe", "clang++.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $destinationToolchain "bin\\$tool"))) {
-        throw "Bundled LLVM-MinGW toolchain is missing bin\\$tool."
-    }
-}
+# Reject MSYS/Cygwin runtime payloads rather than quietly shipping another MSYS-based shell.
+$runtimeDlls = Get-ChildItem -LiteralPath $runtimeTools -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
+if ($runtimeDlls) { throw "NativeToolsRoot contains msys-2.0.dll ($($runtimeDlls[0].FullName)). Supply a genuinely native Windows tools bundle." }
+$bashFiles = Get-ChildItem -LiteralPath $runtimeTools -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
+if ($bashFiles) { throw "NativeToolsRoot contains bash.exe. MY2S does not bundle Bash." }
 
-# Keep the user-facing launcher at the package root for installers.
-$rootLauncher = Join-Path $OutputDir "my2s.exe"
-Copy-Item -LiteralPath (Join-Path $OutputDir "bin\\my2s.exe") -Destination $rootLauncher -Force
+$tabbyDestination = Join-Path $OutputDir "terminal"
+Copy-Item -LiteralPath $TabbyRoot -Destination $tabbyDestination -Recurse -Force
+$tabbyExe = Join-Path $tabbyDestination "Tabby.exe"
+$dataDir = Join-Path $tabbyDestination "data"
+New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+Copy-Item -LiteralPath $IconPath -Destination (Join-Path $tabbyDestination "MY2S.ico") -Force
+
+# A portable Tabby data directory keeps configuration inside the MY2S package.
+# The MYSH profile itself is written by my2s.exe at launch so it survives relocation.
+$shortcutPath = Join-Path $OutputDir "MY2S Terminal.lnk"
+$wsh = New-Object -ComObject WScript.Shell
+$shortcut = $wsh.CreateShortcut($shortcutPath)
+$shortcut.TargetPath = $tabbyExe
+$shortcut.WorkingDirectory = $tabbyDestination
+$shortcut.IconLocation = (Join-Path $tabbyDestination "MY2S.ico") + ",0"
+$shortcut.Description = "MY2S Terminal (Tabby)"
+$shortcut.Save()
 
 $requiredApps = @("my2s.exe", "mysh.exe", "ysedit.exe", "ycomp.exe", "gy++.exe", "gyy.exe", "shlang.exe", "ishai.exe")
 $bin = Join-Path $OutputDir "bin"
 foreach ($app in $requiredApps) {
     if (-not (Test-Path -LiteralPath (Join-Path $bin $app))) {
-        throw "Expected application executable was not installed: bin\\$app"
+        throw "Expected application executable was not installed: bin\$app"
     }
 }
+$rootLauncher = Join-Path $OutputDir "my2s.exe"
+Copy-Item -LiteralPath (Join-Path $bin "my2s.exe") -Destination $rootLauncher -Force
+
+# Final package audit: no MSYS2/Cygwin runtime or Bash/Mintty executable may ship.
+$forbiddenNames = @("msys-2.0.dll", "cygwin1.dll", "bash.exe", "mintty.exe")
+foreach ($name in $forbiddenNames) {
+    $found = Get-ChildItem -LiteralPath $OutputDir -Filter $name -File -Recurse -ErrorAction SilentlyContinue
+    if ($found) { throw "Forbidden compatibility runtime file found in package: $($found[0].FullName)" }
+}
+if (-not (Test-Path -LiteralPath $tabbyExe)) { throw "Tabby was not staged correctly." }
 
 Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
-Write-Host "Bundled compiler toolchains: LLVM-MinGW (Clang) and MSYS2 MinGW-w64 (GCC/G++)"
-Write-Host "Bundled tools: Git, GNU Make, CMake, GCC, G++, and Clang." -ForegroundColor Green
-Write-Host "Bundled terminal: Mintty; bundled shell: Bash; no separate MSYS2 or Mintty installation is required." -ForegroundColor Green
-Write-Host "Test this folder on a clean Windows x64 machine before creating MY2S-Setup.exe."
+Write-Host "Terminal: bundled portable Tabby; MYSH is its configured default shell." -ForegroundColor Green
+Write-Host "Native tools: Git, CMake, GNU Make, GCC/G++, and LLVM-MinGW Clang/Clang++." -ForegroundColor Green
+Write-Host "MSYS2, Cygwin, Bash, and Mintty runtime files: none." -ForegroundColor Green
+Write-Host "Custom Tabby icon: $IconPath" -ForegroundColor Green
+Write-Host "Test the package on a clean Windows x64 machine before creating MY2S-Setup.exe."
