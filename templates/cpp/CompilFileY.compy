@@ -1,0 +1,9 @@
+CC -> clang++
+CFLAGS -> -std=c++20 -Wall -Wextra -O2
+SRC -> main.cpp
+OUT -> app.exe
+
+!$all > !#(OUT)
+
+!#(OUT) > !#(SRC)
+	!#(CC) !#(CFLAGS) !#(SRC) -o !#(OUT)
