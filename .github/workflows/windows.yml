@@ -1,7 +1,7 @@
 name: MY2S Native Windows x64
 on:
   push:
-    branches: [main, feature/native-toolchain-integration, feature/standalone-windows-runtime, feature/msys2-style-terminal-bash, feature/msys2-terminal-bash-validated, feature/mintty-native-terminal]
+    branches: [main, feature/tabby-native-no-msys2]
   pull_request:
     branches: [main]
   workflow_dispatch:
