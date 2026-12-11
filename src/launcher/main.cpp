@@ -9,7 +9,7 @@
 #include <utility>
 namespace {
 std::wstring quote(const std::wstring& value){if(value.find_first_of(L" \t\n\v\"")==std::wstring::npos)return value;std::wstring out=L"\"";size_t slashes=0;for(wchar_t c:value){if(c==L'\\'){++slashes;continue;}if(c==L'\"'){out.append(slashes*2+1,L'\\');out+=c;}else{out.append(slashes,L'\\');out+=c;}slashes=0;}out.append(slashes*2,L'\\');out+=L'\"';return out;}
-void usage(){std::wcout<<L"MY2S 0.1.0 - native Windows development environment\n\nUsage: my2s [shell mysh|bash|edit|build|ypp|y|shay|ishai] [arguments...]\n\n  shell [mysh|bash]  Start a shell (default: mysh)\n  edit [files...]   Open YSEdit\n  build [args...]   Run YComp\n  ypp [args...]      Run Y++\n  y [args...]        Run Y_\n  shay [args...]     Run Shay compiler\n  ishai [args...]    Run Shay interpreter\n  help               Show help\n";}
+void usage(){MessageBoxW(nullptr,L"MY2S 0.1.0 - native Windows development environment\n\nUsage: my2s [shell mysh|bash|edit|build|ypp|y|shay|ishai] [arguments...]\n\n  shell [mysh|bash]  Start a shell (default: mysh)\n  edit [files...]   Open YSEdit\n  build [args...]   Run YComp\n  ypp [args...]      Run Y++\n  y [args...]        Run Y_\n  shay [args...]     Run Shay compiler\n  ishai [args...]    Run Shay interpreter\n  help               Show help",L"MY2S Help",MB_OK|MB_ICONINFORMATION);}
 int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& args,const std::filesystem::path& runtimeBin){
  if(!std::filesystem::exists(exe)){std::wcerr<<L"my2s: integrated tool missing: "<<exe.wstring()<<L"\n";return 127;}
  std::wstring command=quote(exe.wstring());for(const auto& arg:args)command+=L" "+quote(arg);
@@ -55,7 +55,6 @@ int main(){
    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
    std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",std::filesystem::current_path().wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
    if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
-   FreeConsole();
    result=launch(terminal,terminalArgs,bin);
    LocalFree(argv);return result;
   }else{std::wcerr<<L"my2s: shell must be mysh or bash\\n";LocalFree(argv);return 2;}
