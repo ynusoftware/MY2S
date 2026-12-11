@@ -18,7 +18,7 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
  auto prefix=runtimeBin.filename()==L"bin"?runtimeBin.parent_path():runtimeBin.parent_path().parent_path();
  auto getEnv=[](const wchar_t* name){DWORD n=GetEnvironmentVariableW(name,nullptr,0);std::vector<wchar_t> value(n?n:1);if(n)GetEnvironmentVariableW(name,value.data(),n);return std::pair<std::wstring,bool>{n?std::wstring(value.data()):L"",n!=0};};
  auto oldPath=getEnv(L"PATH"),oldShay=getEnv(L"SHAY_STDLIB"),oldYArchive=getEnv(L"Y_RUNTIME_ARCHIVE"),oldYInclude=getEnv(L"Y_RUNTIME_INCLUDE_DIR"),oldYpp=getEnv(L"GYPP_RUNTIME_LIBRARY");
- SetEnvironmentVariableW(L"PATH",(runtimeBin.wstring()+L";"+oldPath.first).c_str());
+ auto toolchainBin=prefix/L"toolchain"/L"bin";\n std::wstring combinedPath=runtimeBin.wstring()+L";";\n if(std::filesystem::exists(toolchainBin))combinedPath+=toolchainBin.wstring()+L";";\n combinedPath+=oldPath.first;\n SetEnvironmentVariableW(L"PATH",combinedPath.c_str());
  auto shayLib=prefix/L"share"/L"shay"/L"siil";if(std::filesystem::exists(shayLib))SetEnvironmentVariableW(L"SHAY_STDLIB",shayLib.c_str());
  auto yArchive=prefix/L"ylib"/L"runtime"/L"libyruntime.a";if(std::filesystem::exists(yArchive))SetEnvironmentVariableW(L"Y_RUNTIME_ARCHIVE",yArchive.c_str());
  auto yInclude=prefix/L"include"/L"y_";if(std::filesystem::exists(yInclude))SetEnvironmentVariableW(L"Y_RUNTIME_INCLUDE_DIR",yInclude.c_str());
