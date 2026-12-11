@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$installRoot = Join-Path $env:LOCALAPPDATA "Programs\\MY2S"
+$installRoot = Join-Path $env:LOCALAPPDATA "Programs\MY2S"
 $bin = Join-Path $installRoot "bin"
 
 New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
@@ -12,7 +12,7 @@ Get-ChildItem -LiteralPath $packageRoot -Force | Where-Object { $_.Name -notin @
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $entries = @()
 if ($userPath) { $entries = $userPath -split ";" | Where-Object { $_ } }
-if (-not ($entries | Where-Object { $_.TrimEnd("\\") -ieq $bin.TrimEnd("\\") })) {
+if (-not ($entries | Where-Object { $_.TrimEnd("\") -ieq $bin.TrimEnd("\") })) {
     $entries += $bin
     [Environment]::SetEnvironmentVariable("Path", ($entries -join ";"), "User")
 }
@@ -20,10 +20,10 @@ if (-not ($entries | Where-Object { $_.TrimEnd("\\") -ieq $bin.TrimEnd("\\") }))
 # Runtime locations normally supplied by the my2s launcher must also be
 # available when a user invokes the compiler binaries directly.
 $runtimeSettings = @{
-    SHAY_STDLIB = (Join-Path $installRoot "share\\shay\\siil")
-    Y_RUNTIME_ARCHIVE = (Join-Path $installRoot "ylib\\runtime\\libyruntime.a")
-    Y_RUNTIME_INCLUDE_DIR = (Join-Path $installRoot "include\\y_")
-    GYPP_RUNTIME_LIBRARY = (Join-Path $installRoot "ylib\\runtime\\libypp_runtime.a")
+    SHAY_STDLIB = (Join-Path $installRoot "share\shay\siil")
+    Y_RUNTIME_ARCHIVE = (Join-Path $installRoot "ylib\runtime\libyruntime.a")
+    Y_RUNTIME_INCLUDE_DIR = (Join-Path $installRoot "include\y_")
+    GYPP_RUNTIME_LIBRARY = (Join-Path $installRoot "ylib\runtime\libypp_runtime.a")
 }
 foreach ($name in $runtimeSettings.Keys) {
     $value = $runtimeSettings[$name]
