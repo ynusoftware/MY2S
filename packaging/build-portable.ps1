@@ -16,7 +16,7 @@ $toolBin = Join-Path $ToolchainRoot "bin"
 # Require a redistributable LLVM-MinGW-style toolchain, not an MSYS2 prefix.
 foreach ($tool in @("clang.exe", "clang++.exe", "ld.lld.exe", "llvm-ar.exe")) {
     if (-not (Test-Path -LiteralPath (Join-Path $toolBin $tool))) {
-        throw "Portable toolchain is missing bin\\$tool: $ToolchainRoot"
+        throw ("Portable toolchain is missing bin\\{0}: {1}" -f $tool, $ToolchainRoot)
     }
 }
 $msysRuntime = Get-ChildItem -LiteralPath $ToolchainRoot -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
