@@ -27,5 +27,8 @@ void Shell::execute_line(const std::wstring& line){
  if(!resolved){std::wcerr<<L"mysh: command not found: "<<c.name<<L"\n";last_exit_code_=127;return;}
  auto result=processes_.execute(resolved->wstring(),c.arguments);last_exit_code_=static_cast<int>(result.exit_code);if(result.error)std::wcerr<<L"mysh: process launch failed ("<<result.error<<L")\n";
 }
-int Shell::run(){while(running_){std::wcout<<paths_.current_directory().wstring()<<L"> ";std::wstring line;if(!std::getline(std::wcin,line))break;execute_line(line);}return last_exit_code_;}
+int Shell::run(){
+ std::wstring module(32768,L'\\0');DWORD length=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));
+ if(length&&length<module.size()){module.resize(length);auto bin=std::filesystem::path(module).parent_path();environment_.set(L"PATH",bin.wstring()+L";"+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
+ while(running_){std::wcout<<paths_.current_directory().wstring()<<L"> ";std::wstring line;if(!std::getline(std::wcin,line))break;execute_line(line);}return last_exit_code_;}
 }
