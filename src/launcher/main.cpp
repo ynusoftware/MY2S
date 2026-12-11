@@ -50,7 +50,7 @@ int main(){
    auto mintty=msysBin/L"mintty.exe";
    if(std::filesystem::exists(mintty)){
     auto shellExe=which==L"bash"?(msysBin/L"bash.exe"):(bin/L"mysh.exe");
-    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\\n";LocalFree(argv);return 127;}
+    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
     FreeConsole();
     std::vector<std::wstring> terminalArgs{L"-t",L"MY2S",L"-e",shellExe.wstring()};
     if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
