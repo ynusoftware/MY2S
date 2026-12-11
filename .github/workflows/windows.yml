@@ -10,9 +10,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install LLVM tools used by the native language compilers
+        uses: KyleMayes/install-llvm-action@v2
+        with:
+          version: "19.1.7"
       - name: Configure with ClangCL
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL
       - name: Build all integrated tools
         run: cmake --build build --config Release --parallel
-      - name: Run MY2S tests
+      - name: Run runtime, compiler, and language smoke tests
         run: ctest --test-dir build -C Release --output-on-failure
