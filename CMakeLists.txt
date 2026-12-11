@@ -97,7 +97,6 @@ enable_testing()
 add_test(NAME my2s_help COMMAND my2s --help)
 add_subdirectory(tests)
 
-include(GNUInstallDirs)
 install(TARGETS my2s mysh RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/templates/" DESTINATION "${CMAKE_INSTALL_DATADIR}/my2s/templates")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/DEVELOPMENT.md" "${CMAKE_CURRENT_SOURCE_DIR}/etc/my2s.conf" DESTINATION "${CMAKE_INSTALL_DATADIR}/my2s")
