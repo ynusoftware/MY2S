@@ -91,6 +91,23 @@ $configDir = Join-Path $OutputDir "config"
 New-Item -ItemType Directory -Force -Path $configDir | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "alacritty.toml") -Destination (Join-Path $configDir "alacritty.toml") -Force
 
+# Fail packaging early if any requested developer command is absent.
+foreach ($tool in @("git.exe", "make.exe", "cmake.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Msys2Root "usr\\bin\\$tool"))) {
+        throw "Bundled MSYS2 userland is missing usr\\bin\\$tool."
+    }
+}
+foreach ($tool in @("gcc.exe", "g++.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $destinationMingw "bin\\$tool"))) {
+        throw "Bundled MinGW-w64 toolchain is missing bin\\$tool."
+    }
+}
+foreach ($tool in @("clang.exe", "clang++.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $destinationToolchain "bin\\$tool"))) {
+        throw "Bundled LLVM-MinGW toolchain is missing bin\\$tool."
+    }
+}
+
 $requiredApps = @("my2s.exe", "mysh.exe", "ysedit.exe", "ycomp.exe", "gy++.exe", "gyy.exe", "shlang.exe", "ishai.exe")
 $bin = Join-Path $OutputDir "bin"
 foreach ($app in $requiredApps) {
