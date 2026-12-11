@@ -5,6 +5,19 @@ $bin = Join-Path $installRoot "bin"
 $toolchainBin = Join-Path $installRoot "toolchain\bin"
 
 New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+
+# Recreate the branded terminal shortcut with paths rooted at the installed location.
+$tabbyIcon = Join-Path $installRoot "terminal\MY2S.ico"
+if (Test-Path -LiteralPath $tabbyIcon) {
+    $shortcutPath = Join-Path $installRoot "MY2S Terminal.lnk"
+    $wsh = New-Object -ComObject WScript.Shell
+    $shortcut = $wsh.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = Join-Path $installRoot "my2s.exe"
+    $shortcut.WorkingDirectory = $installRoot
+    $shortcut.IconLocation = "$tabbyIcon,0"
+    $shortcut.Description = "MY2S Terminal (Tabby)"
+    $shortcut.Save()
+}
 Get-ChildItem -LiteralPath $packageRoot -Force | Where-Object { $_.Name -notin @("install.ps1", "uninstall.ps1") } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $installRoot -Recurse -Force
 }
