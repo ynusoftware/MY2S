@@ -40,6 +40,19 @@ endif()
 if(TARGET ysedit)
  set_target_properties(ysedit PROPERTIES OUTPUT_NAME ysedit)
 endif()
+
+add_library(my2s_runtime STATIC
+ src/runtime/environment.cpp
+ src/runtime/path.cpp
+ src/runtime/process.cpp
+)
+target_include_directories(my2s_runtime PUBLIC include)
+target_compile_features(my2s_runtime PUBLIC cxx_std_20)
+
+add_executable(mysh src/shell/main.cpp src/shell/shell.cpp src/shell/parser.cpp)
+target_link_libraries(mysh PRIVATE my2s_runtime)
+target_compile_features(mysh PRIVATE cxx_std_20)
+
 add_executable(my2s src/launcher/main.cpp)
 target_compile_features(my2s PRIVATE cxx_std_20)
 if(MSVC)
@@ -47,12 +60,13 @@ if(MSVC)
 else()
  target_compile_options(my2s PRIVATE -Wall -Wextra -Wpedantic)
 endif()
-target_link_libraries(my2s PRIVATE shell32)
+target_link_libraries(my2s PRIVATE my2s_runtime shell32)
 enable_testing()
 add_test(NAME my2s_help COMMAND my2s --help)
+add_subdirectory(tests)
 
 include(GNUInstallDirs)
-install(TARGETS my2s RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS my2s mysh RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 foreach(tool_target ysedit ycomp gypp ylangpp gyy ylang shlang ishai shentrypak)
  if(TARGET ${tool_target})
   install(TARGETS ${tool_target} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
