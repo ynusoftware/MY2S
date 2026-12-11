@@ -40,10 +40,10 @@ Templates under `templates/` cover Y++, Y_, Shay, and C++ projects. Copy the rel
 ## Build and test
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-cpack --config build/CPackConfig.cmake -C Release -G ZIP
+cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu -DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cpack --config build/CPackConfig.cmake -G ZIP
 ```
 
 CTest includes MY2S parser and environment unit tests, Y++, Y_, and Shay native compiler/run smoke tests, and YComp's upstream integration test. Shay's two shell-script test suites invoke POSIX `sh`, so they are disabled on Windows pending a native test harness.
