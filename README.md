@@ -19,7 +19,7 @@ The five integrated tools are fetched from their real upstream repositories at v
 
 ## Build from source
 
-Requirements: Windows x86_64, standalone LLVM-MinGW UCRT toolchain (Clang/LLD), Ninja, CMake 3.24+, and Git. No Visual Studio IDE or Visual Studio generator is required.
+Requirements: Windows x86_64, Ninja, CMake 3.24+, and Git. The pinned standalone LLVM-MinGW UCRT package supplies Clang/LLD and the Windows target runtime. No Visual Studio IDE, Visual Studio generator, MSVC compiler, or MSVC build tools are required. Run `powershell -ExecutionPolicy Bypass -File .\\scripts\\setup-toolchain.ps1` once to download and verify the toolchain.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu -DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu
