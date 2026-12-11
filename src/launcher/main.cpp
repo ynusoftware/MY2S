@@ -47,25 +47,18 @@ int main(){
  if(command==L"shell"){
   std::wstring which=argc>first?argv[first++]:L"mysh";
   if(which==L"mysh"||which==L"bash"){
-   auto prefix=bin.parent_path();auto msysBin=prefix/L"runtime"/L"msys2"/L"usr"/L"bin";
-   auto mintty=msysBin/L"mintty.exe";
-   if(std::filesystem::exists(mintty)){
-    auto shellExe=which==L"bash"?(msysBin/L"bash.exe"):(bin/L"mysh.exe");
-    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
-    FreeConsole();
-    std::vector<std::wstring> terminalArgs{L"-t",L"MY2S",L"-e",shellExe.wstring()};
-    if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
-    result=launch(mintty,terminalArgs,bin);
-    LocalFree(argv);return result;
-   }
-   if(which==L"mysh")tool=L"mysh.exe";
-   else{std::wcerr<<L"my2s: bundled Bash terminal is missing. Reinstall MY2S with its terminal runtime.\\n";LocalFree(argv);return 127;}
-  }else if(which==L"bash"){
-   DWORD n=SearchPathW(nullptr,L"bash.exe",nullptr,0,nullptr,nullptr);
-   if(!n){std::wcerr<<L"my2s: bash.exe was not found on PATH. Install Bash or select mysh.\n";LocalFree(argv);return 127;}
-   std::vector<wchar_t> bashPath(n+1);SearchPathW(nullptr,L"bash.exe",nullptr,static_cast<DWORD>(bashPath.size()),bashPath.data(),nullptr);
-   result=launch(bashPath.data(),{L"--login"},bin);LocalFree(argv);return result;
-  }else{std::wcerr<<L"my2s: shell must be mysh or bash\n";LocalFree(argv);return 2;}
+   auto prefix=bin.parent_path();
+   auto terminal=prefix/L"runtime"/L"terminal"/L"alacritty.exe";
+   auto shellExe=which==L"bash"?(prefix/L"runtime"/L"msys2"/L"usr"/L"bin"/L"bash.exe"):(bin/L"mysh.exe");
+   auto config=prefix/L"config"/L"alacritty.toml";
+   if(!std::filesystem::exists(terminal)){std::wcerr<<L"my2s: bundled Alacritty terminal is missing. Reinstall MY2S.\\n";LocalFree(argv);return 127;}
+   if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\\n";LocalFree(argv);return 127;}
+   std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",std::filesystem::current_path().wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
+   if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
+   FreeConsole();
+   result=launch(terminal,terminalArgs,bin);
+   LocalFree(argv);return result;
+  }else{std::wcerr<<L"my2s: shell must be mysh or bash\\n";LocalFree(argv);return 2;}
  }else if(command==L"edit")tool=L"ysedit.exe";
  else if(command==L"build")tool=L"ycomp.exe";
  else if(command==L"ypp")tool=L"gy++.exe";
