@@ -5,6 +5,8 @@
 #include "my2s/editor.hpp"
 #include <iostream>
 #include <algorithm>
+#include <vector>
+#include <cwctype>
 
 namespace my2s {
 std::wstring Shell::expand(const std::wstring& in) const {
@@ -49,6 +51,54 @@ void Shell::execute_line(const std::wstring& line) {
     if (c.name == L"pwd") {
         std::wcout << paths_.current_directory().wstring() << L"\n";
         last_exit_code_ = 0;
+        return;
+    }
+    if (c.name == L"ls" || c.name == L"dir") {
+        bool showHidden = false;
+        std::vector<std::wstring> targets;
+        for (const auto& arg : c.arguments) {
+            if (arg == L"-a" || arg == L"--all") showHidden = true;
+            else targets.push_back(arg);
+        }
+        if (targets.empty()) targets.push_back(L".");
+        bool failed = false;
+        for (const auto& target : targets) {
+            std::error_code ec;
+            std::filesystem::path path(target);
+            if (!std::filesystem::exists(path, ec)) {
+                std::wcerr << L"mysh: ls: cannot access " << target << L"\n";
+                failed = true;
+                continue;
+            }
+            if (!std::filesystem::is_directory(path, ec)) {
+                std::wcout << path.filename().wstring() << L"\n";
+                continue;
+            }
+            std::vector<std::filesystem::directory_entry> entries;
+            for (std::filesystem::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto name = it->path().filename().wstring();
+                if (!showHidden && !name.empty() && name.front() == L'.') continue;
+                entries.push_back(*it);
+            }
+            if (ec) {
+                std::wcerr << L"mysh: ls: cannot read " << target << L"\n";
+                failed = true;
+                continue;
+            }
+            std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
+                auto left = a.path().filename().wstring();
+                auto right = b.path().filename().wstring();
+                std::transform(left.begin(), left.end(), left.begin(), towlower);
+                std::transform(right.begin(), right.end(), right.begin(), towlower);
+                return left < right;
+            });
+            for (const auto& entry : entries) {
+                const auto name = entry.path().filename().wstring();
+                const bool directory = entry.is_directory(ec);
+                std::wcout << name << (directory ? L"/" : L"") << L"\n";
+            }
+        }
+        last_exit_code_ = failed ? 1 : 0;
         return;
     }
     if (c.name == L"cd") {
@@ -108,7 +158,7 @@ void Shell::execute_line(const std::wstring& line) {
         return;
     }
     if (c.name == L"help") {
-        std::wcout << L"MYSH built-ins: cd pwd echo set unset clear which help exit\n"
+        std::wcout << L"MYSH built-ins: cd pwd ls dir echo set unset clear which help exit\n"
                    << L"MY2S tools: edit build ypp y shay ishai\n";
         last_exit_code_ = 0;
         return;
