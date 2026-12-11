@@ -10,13 +10,38 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install LLVM tools used by the native language compilers
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "19.1.7"
-      - name: Configure with ClangCL
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL
+      - name: Install Ninja
+        run: choco install ninja --no-progress -y
+      - name: Install standalone LLVM-MinGW (UCRT, x86_64)
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "llvm-mingw.zip"
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158"
+          if ($actual -ne $expected) { throw "LLVM-MinGW archive SHA-256 mismatch" }
+          $destination = Join-Path $env:RUNNER_TEMP "llvm-mingw"
+          Expand-Archive -Path $archive -DestinationPath $destination
+          $bin = Get-ChildItem -Path $destination -Directory -Recurse | Where-Object { Test-Path (Join-Path $_.FullName "x86_64-w64-mingw32-clang++.exe") } | Select-Object -First 1
+          if (-not $bin) { throw "Could not locate the LLVM-MinGW compiler binaries" }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin.FullName
+          "LLVM_MINGW_BIN=$($bin.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Verify standalone compiler
+        run: |
+          clang --version
+          clang++ --version
+          ninja --version
+      - name: Configure with Ninja and Clang
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu -DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu
       - name: Build all integrated tools
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --parallel
       - name: Run runtime, compiler, and language smoke tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build --output-on-failure
+      - name: Package MY2S
+        run: cpack --config build/CPackConfig.cmake -G ZIP
+      - name: Upload MY2S distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: MY2S-windows-x64
+          path: MY2S-0.1.0-win64.zip
