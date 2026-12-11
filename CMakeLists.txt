@@ -48,8 +48,11 @@ if(TARGET gyy)
  set_target_properties(my2s_yruntime PROPERTIES OUTPUT_NAME yruntime)
  target_include_directories(gyy PRIVATE "${y_source_SOURCE_DIR}/src")
  target_compile_definitions(gyy PRIVATE
+  GY_Y_PROJECT_ROOT="${y_source_SOURCE_DIR}"
+  GY_Y_EMBEDDED_SOURCE="${y_source_BINARY_DIR}/generated/embedded_libraries.c"
   GY_Y_RUNTIME_ARCHIVE="$<TARGET_FILE:my2s_yruntime>"
  )
+ target_link_libraries(gyy PRIVATE my2s_yruntime)
  add_dependencies(gyy my2s_yruntime)
  install(TARGETS my2s_yruntime ARCHIVE DESTINATION ylib/runtime)
  install(FILES "${y_source_SOURCE_DIR}/src/y_.h" DESTINATION include/y_)
