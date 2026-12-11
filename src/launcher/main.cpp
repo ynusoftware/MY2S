@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <utility>
 namespace {
 std::wstring quote(const std::wstring& value){if(value.find_first_of(L" \t\n\v\"")==std::wstring::npos)return value;std::wstring out=L"\"";size_t slashes=0;for(wchar_t c:value){if(c==L'\\'){++slashes;continue;}if(c==L'\"'){out.append(slashes*2+1,L'\\');out+=c;}else{out.append(slashes,L'\\');out+=c;}slashes=0;}out.append(slashes*2,L'\\');out+=L'\"';return out;}
 void usage(){std::wcout<<L"MY2S 0.1.0 - native Windows development environment\n\nUsage: my2s [shell mysh|bash|edit|build|ypp|y|shay|ishai] [arguments...]\n\n  shell [mysh|bash]  Start a shell (default: mysh)\n  edit [files...]   Open YSEdit\n  build [args...]   Run YComp\n  ypp [args...]      Run Y++\n  y [args...]        Run Y_\n  shay [args...]     Run Shay compiler\n  ishai [args...]    Run Shay interpreter\n  help               Show help\n";}
@@ -14,12 +15,18 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
  std::wstring command=quote(exe.wstring());for(const auto& arg:args)command+=L" "+quote(arg);
  std::vector<wchar_t> mutableCommand(command.begin(),command.end());mutableCommand.push_back(L'\0');
  STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
- DWORD oldSize=GetEnvironmentVariableW(L"PATH",nullptr,0);std::vector<wchar_t> oldPath(oldSize?oldSize:1);
- if(oldSize)GetEnvironmentVariableW(L"PATH",oldPath.data(),oldSize);
- std::wstring newPath=runtimeBin.wstring()+L";"+(oldSize?std::wstring(oldPath.data()):L"");
- SetEnvironmentVariableW(L"PATH",newPath.c_str());
+ auto prefix=runtimeBin.filename()==L"bin"?runtimeBin.parent_path():runtimeBin.parent_path().parent_path();
+ auto getEnv=[](const wchar_t* name){DWORD n=GetEnvironmentVariableW(name,nullptr,0);std::vector<wchar_t> value(n?n:1);if(n)GetEnvironmentVariableW(name,value.data(),n);return std::pair<std::wstring,bool>{n?std::wstring(value.data()):L"",n!=0};};
+ auto oldPath=getEnv(L"PATH"),oldShay=getEnv(L"SHAY_STDLIB"),oldYArchive=getEnv(L"Y_RUNTIME_ARCHIVE"),oldYInclude=getEnv(L"Y_RUNTIME_INCLUDE_DIR"),oldYpp=getEnv(L"GYPP_RUNTIME_LIBRARY");
+ SetEnvironmentVariableW(L"PATH",(runtimeBin.wstring()+L";"+oldPath.first).c_str());
+ auto shayLib=prefix/L"share"/L"shay"/L"siil";if(std::filesystem::exists(shayLib))SetEnvironmentVariableW(L"SHAY_STDLIB",shayLib.c_str());
+ auto yArchive=prefix/L"ylib"/L"runtime"/L"yruntime.lib";if(std::filesystem::exists(yArchive))SetEnvironmentVariableW(L"Y_RUNTIME_ARCHIVE",yArchive.c_str());
+ auto yInclude=prefix/L"include"/L"y_";if(std::filesystem::exists(yInclude))SetEnvironmentVariableW(L"Y_RUNTIME_INCLUDE_DIR",yInclude.c_str());
+ auto yppArchive=prefix/L"ylib"/L"runtime"/L"ypp_runtime.lib";if(std::filesystem::exists(yppArchive))SetEnvironmentVariableW(L"GYPP_RUNTIME_LIBRARY",yppArchive.c_str());
  BOOL started=CreateProcessW(exe.c_str(),mutableCommand.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&startup,&process);
- DWORD error=started?0:GetLastError();SetEnvironmentVariableW(L"PATH",oldSize?oldPath.data():nullptr);
+ DWORD error=started?0:GetLastError();
+ auto restore=[](const wchar_t* name,const std::pair<std::wstring,bool>& value){SetEnvironmentVariableW(name,value.second?value.first.c_str():nullptr);};
+ restore(L"PATH",oldPath);restore(L"SHAY_STDLIB",oldShay);restore(L"Y_RUNTIME_ARCHIVE",oldYArchive);restore(L"Y_RUNTIME_INCLUDE_DIR",oldYInclude);restore(L"GYPP_RUNTIME_LIBRARY",oldYpp);
  if(!started){std::wcerr<<L"my2s: CreateProcessW failed ("<<error<<L")\n";return 126;}
  WaitForSingleObject(process.hProcess,INFINITE);DWORD code=1;GetExitCodeProcess(process.hProcess,&code);
  CloseHandle(process.hThread);CloseHandle(process.hProcess);return static_cast<int>(code);
