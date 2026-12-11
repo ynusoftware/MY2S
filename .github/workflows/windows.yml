@@ -17,16 +17,7 @@ jobs:
         with:
           msystem: MSYS
           update: true
-          install: bash coreutils diffutils findutils grep sed tar gzip less git make cmake mingw-w64-x86_64-gcc
-      - name: Download and verify portable Alacritty
-        shell: pwsh
-        run: |
-          $terminal = Join-Path $env:RUNNER_TEMP "Alacritty-v0.17.0-portable.exe"
-          Invoke-WebRequest -Uri "https://github.com/alacritty/alacritty/releases/download/v0.17.0/Alacritty-v0.17.0-portable.exe" -OutFile $terminal
-          $actual = (Get-FileHash -Path $terminal -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expected = "5ad70ddc5c2a2bfe84084a2c4c73558e9360914f035a902d7a69277be7249f1f"
-          if ($actual -ne $expected) { throw "Alacritty SHA-256 mismatch" }
-          "ALACRITTY_EXE=$terminal" | Out-File -FilePath $env:GITHUB_ENV -Append
+          install: bash mintty coreutils diffutils findutils grep sed tar gzip less git make cmake mingw-w64-x86_64-gcc
       - name: Install standalone LLVM-MinGW (UCRT, x86_64)
         shell: pwsh
         run: |
