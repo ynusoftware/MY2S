@@ -52,7 +52,7 @@ int main(){
    auto shellExe=which==L"bash"?(prefix/L"runtime"/L"msys2"/L"usr"/L"bin"/L"bash.exe"):(bin/L"mysh.exe");
    auto config=prefix/L"config"/L"alacritty.toml";
    if(!std::filesystem::exists(terminal)){std::wcerr<<L"my2s: bundled Alacritty terminal is missing. Reinstall MY2S.\\n";LocalFree(argv);return 127;}
-   if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\\n";LocalFree(argv);return 127;}
+   if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
    std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",std::filesystem::current_path().wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
    if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
    FreeConsole();
