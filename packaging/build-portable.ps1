@@ -70,9 +70,7 @@ if ($cacheText -notmatch "MY2S_STATIC_WINDOWS_RUNTIME:BOOL=ON") {
 if (Test-Path -LiteralPath $OutputDir) { Remove-Item -LiteralPath $OutputDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
-$cmake = Get-Command cmake.exe -ErrorAction SilentlyContinue
-if (-not $cmake) { throw "A host cmake.exe is required to run the CMake install step." }
-& $cmake.Source --install $BuildDir --prefix $OutputDir
+& $cmakeExe --install $BuildDir --prefix $OutputDir
 if ($LASTEXITCODE -ne 0) { throw "CMake install failed with exit code $LASTEXITCODE." }
 
 Copy-Item -LiteralPath $ToolchainRoot -Destination (Join-Path $OutputDir "toolchain") -Recurse -Force
@@ -89,7 +87,10 @@ $bashFiles = Get-ChildItem -LiteralPath $runtimeTools -Filter "bash.exe" -File -
 if ($bashFiles) { throw "NativeToolsRoot contains bash.exe. MY2S does not bundle Bash." }
 
 $tabbyDestination = Join-Path $OutputDir "terminal"
-Copy-Item -LiteralPath $TabbyRoot -Destination $tabbyDestination -Recurse -Force
+New-Item -ItemType Directory -Force -Path $tabbyDestination | Out-Null
+Get-ChildItem -LiteralPath $TabbyRoot -Force | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $tabbyDestination -Recurse -Force
+}
 $tabbyExe = Join-Path $tabbyDestination "Tabby.exe"
 $dataDir = Join-Path $tabbyDestination "data"
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
