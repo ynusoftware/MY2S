@@ -75,7 +75,7 @@ MYSH v0.1 is a small native command shell, not a POSIX shell: pipelines, redirec
 
 ## Portable packaging
 
-The portable packager accepts three prepared input folders: a standalone LLVM-MinGW toolchain, a native Windows tools bundle with git, cmake, make, and gcc subfolders, and an extracted Tabby portable-x64 release containing Tabby.exe. It prompts for a custom .ico file and applies it to the generated MY2S Terminal.lnk shortcut.
+The portable packager accepts a standalone LLVM-MinGW toolchain and a native Windows tools bundle with git, cmake, make, and gcc subfolders. It downloads and verifies the official Tabby portable-x64 release automatically. It prompts for a custom .ico file and applies it to the generated MY2S Terminal.lnk shortcut.
 
 ```powershell
 .\packaging\build-portable.ps1 -ToolchainRoot "C:\tools\llvm-mingw" -NativeToolsRoot "C:\tools\my2s-native" -TabbyRoot "C:\tools\tabby-portable" -IconPath "C:\branding\my2s.ico"
