@@ -202,7 +202,7 @@ int openTabby(const fs::path& root) {
         << "      env:\n"
         << "        HOME: " << yamlQuote(home.wstring()) << "\n"
         << "        USERPROFILE: " << yamlQuote(home.wstring()) << "\n"
-        << "        MY2S_HOME: " << yamlQuote(home) << "\n";
+        << "        MY2S_HOME: " << yamlQuote(home.wstring()) << "\n";
     out.close();
 
     auto oldConfig = getEnv(L"TABBY_CONFIG_DIRECTORY");
