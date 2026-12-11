@@ -51,9 +51,16 @@ int main(){
    auto terminal=prefix/L"runtime"/L"terminal"/L"alacritty.exe";
    auto shellExe=which==L"bash"?(prefix/L"runtime"/L"msys2"/L"usr"/L"bin"/L"bash.exe"):(bin/L"mysh.exe");
    auto config=prefix/L"config"/L"alacritty.toml";
+   wchar_t userName[256]{};DWORD userNameSize=static_cast<DWORD>(std::size(userName));
+   if(!GetUserNameW(userName,&userNameSize)||userName[0]==L'\0')wcscpy_s(userName,L"default");
+   auto home=prefix/L"home"/userName;std::error_code homeError;std::filesystem::create_directories(home,homeError);
+   if(homeError){std::wcerr<<L"my2s: cannot create home directory: "<<home.wstring()<<L"\n";LocalFree(argv);return 1;}
+   SetEnvironmentVariableW(L"HOME",home.c_str());SetEnvironmentVariableW(L"USERPROFILE",home.c_str());SetEnvironmentVariableW(L"MY2S_HOME",home.c_str());
+   auto mingwBin=prefix/L"runtime"/L"mingw64"/L"bin";
+   if(std::filesystem::exists(mingwBin)){DWORD n=GetEnvironmentVariableW(L"PATH",nullptr,0);std::vector<wchar_t> old(n?n:1);if(n)GetEnvironmentVariableW(L"PATH",old.data(),n);std::wstring p=mingwBin.wstring()+L";"+(n?std::wstring(old.data()):L"");SetEnvironmentVariableW(L"PATH",p.c_str());}
    if(!std::filesystem::exists(terminal)){std::wcerr<<L"my2s: bundled Alacritty terminal is missing. Reinstall MY2S.\\n";LocalFree(argv);return 127;}
    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\n";LocalFree(argv);return 127;}
-   std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",std::filesystem::current_path().wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
+   std::vector<std::wstring> terminalArgs{L"--config-file",config.wstring(),L"--working-directory",home.wstring(),L"-T",L"MY2S",L"-e",shellExe.wstring()};
    if(which==L"bash"){terminalArgs.push_back(L"--login");terminalArgs.push_back(L"-i");}
    result=launch(terminal,terminalArgs,bin);
    LocalFree(argv);return result;
