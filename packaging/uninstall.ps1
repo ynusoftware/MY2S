@@ -1,11 +1,11 @@
 $ErrorActionPreference = "Stop"
-$installRoot = Join-Path $env:LOCALAPPDATA "Programs\\MY2S"
+$installRoot = Join-Path $env:LOCALAPPDATA "Programs\MY2S"
 $bin = Join-Path $installRoot "bin"
 
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($userPath) {
     $entries = $userPath -split ";" | Where-Object {
-        $_ -and ($_.TrimEnd("\\") -ine $bin.TrimEnd("\\"))
+        $_ -and ($_.TrimEnd("\") -ine $bin.TrimEnd("\"))
     }
     [Environment]::SetEnvironmentVariable("Path", ($entries -join ";"), "User")
 }
