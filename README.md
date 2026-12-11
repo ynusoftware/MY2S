@@ -4,16 +4,19 @@ MY2S is a native Windows x86_64 development environment built with Clang/LLVM, C
 
 ## Included tools
 
-| Command | Integrated project | Role |
+After installation, MY2S adds its `bin` directory to your Windows user PATH. Open a new terminal and run the tools directly—**you do not need to type `my2s` before each command**.
+
+| Direct command | Integrated project | Role |
 |---|---|---|
-| `my2s` / `my2s shell mysh` | MYSH | Native Windows shell |
-| `my2s shell bash` | External Bash | Optional Bash login shell |
-| `my2s edit [files...]` | YSEdit | Default terminal editor |
-| `my2s build [target]` | YComp | Make-like project build driver |
-| `my2s ypp [args...]` | Y++ / `gy++` | Native Y++ compiler |
-| `my2s y [args...]` | Y_ / `gyy` | Native Y_ compiler |
-| `my2s shay [args...]` | Shay / `shlang` | Native Shay compiler |
-| `my2s ishai [args...]` | Shay / `ishai` | Shay interpreter |
+| `mysh` | MYSH | Native Windows shell |
+| `ysedit [files...]` | YSEdit | Terminal editor |
+| `ycomp [args...]` | YComp | Make-like project build driver |
+| `gy++ [args...]` | Y++ | Native Y++ compiler |
+| `gyy [args...]` | Y_ | Native Y_ compiler |
+| `shlang [args...]` | Shay | Native Shay compiler |
+| `ishai [args...]` | Shay | Shay interpreter |
+
+The `my2s` command remains available as the environment launcher: run `my2s` to open MYSH, or `my2s help` for its launcher help. Inside MYSH, convenient aliases are also available: `edit`, `build`, `ypp`, `y`, `shay`, and `ishai`.
 
 The five integrated tools are fetched from their real upstream repositories at verified, immutable commits and built in the MY2S CMake graph. MY2S does not replace their compilers, runtimes, or language semantics with wrappers. Y_ receives a MY2S-built native runtime archive because its upstream CMake project does not currently build the archive required by its native compiler.
 
@@ -35,20 +38,31 @@ The build fetches pinned upstream source repositories on first configure. The Wi
 Download the `MY2S-0.1.0-win64.zip` package from the Actions artifact or a release, extract it, and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+powershell -ExecutionPolicy Bypass -File .\\install.ps1
 ```
 
-The installer copies MY2S to `%LOCALAPPDATA%\Programs\MY2S` and adds its `bin` directory to the current user's PATH. Open a new terminal and run `my2s`. To remove it, run the installed `uninstall.ps1`.
+The installer copies MY2S to `%LOCALAPPDATA%\\Programs\\MY2S` and adds its `bin` directory to the current user's PATH. **Close and reopen your terminal** so it picks up the updated PATH. Then use the tools directly:
+
+```powershell
+ysedit main.cpp
+ycomp
+gy++ main.ysrpp
+gyy main.ysrc
+shlang main.shay
+ishai main.shaii
+```
+
+To open the integrated shell, run `my2s` or `mysh`. To remove MY2S, run the installed `uninstall.ps1`.
 
 ## MYSH
 
-Built-ins: `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. It supports quoted arguments, Windows path separators, and `%NAME%` variable expansion. Native executables are resolved through PATH. The integrated commands `edit`, `build`, `ypp`, `y`, `shay`, and `ishai` are available directly inside MYSH.
+Built-ins: `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. It supports quoted arguments, Windows path separators, and `%NAME%` variable expansion. Native executables are resolved through PATH. The integrated aliases `edit`, `build`, `ypp`, `y`, `shay`, and `ishai` are available directly inside MYSH.
 
-Bash is not bundled; `my2s shell bash` locates an existing `bash.exe` on PATH.
+Bash is not bundled; if installed separately, it can be started with `my2s shell bash`.
 
 ## YSEdit integration
 
-MY2S installs the upstream YSEdit syntax definitions and its own Y_ syntax definition. On first editor launch it creates `%USERPROFILE%\.yseditrc` with MY2S's default colors and copies the bundled syntax files into `%USERPROFILE%\.ysedit\syntax`. Existing user configuration is preserved.
+MY2S installs the upstream YSEdit syntax definitions and its own Y_ syntax definition. On first editor launch it creates `%USERPROFILE%\\.yseditrc` with MY2S's default colors and copies the bundled syntax files into `%USERPROFILE%\\.ysedit\\syntax`. Existing user configuration is preserved.
 
 ## YComp project templates
 

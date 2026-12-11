@@ -8,24 +8,33 @@
 - YSEdit, YComp, Y++, Y_, and Shay: actual upstream source projects built as CMake subprojects at immutable commit pins.
 - Bash: optional external executable discovered on PATH; it is not bundled.
 
+## Command model
+
+MY2S is the environment, not a required command prefix. The installer adds the installation's `bin` directory to the user's Windows PATH, so tools can be invoked directly from PowerShell, Command Prompt, MSYS2, or another terminal:
+
+| Direct command | Target | Purpose |
+|---|---|---|
+| `mysh` | MYSH | Native shell |
+| `ysedit` | `ysedit` | YSEdit editor |
+| `ycomp` | `ycomp` | YComp build driver |
+| `gy++` | `gypp` | Y++ compiler |
+| `gyy` | `gyy` | Y_ compiler |
+| `shlang` | `shlang` | Shay compiler |
+| `ishai` | `ishai` | Shay interpreter |
+
+The `my2s` executable is an optional environment launcher. Running it without arguments starts MYSH; `my2s shell bash` starts an existing external Bash. Within MYSH, short aliases (`edit`, `build`, `ypp`, `y`, `shay`, and `ishai`) map to the same native tools.
+
+The installer writes the per-user PATH entry. A newly opened terminal is required to inherit the updated environment. The uninstall script removes that exact PATH entry.
+
 ## MYSH
 
 Built-ins: `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. The tokenizer supports single/double quotes and preserves Windows path backslashes. `%NAME%` expands environment variables. Environment updates are reflected in the process environment so child tools inherit them. Current directory changes persist for the shell session.
 
-Integrated command aliases: `edit`, `build`, `ypp`, `y`, `shay`, and `ishai`. MYSH prepends its sibling tool directory to PATH at startup, so YComp recipes and compiler subprocesses can locate the integrated tools.
+MYSH prepends its sibling tool directory to PATH at startup, so YComp recipes and compiler subprocesses can locate the integrated tools.
 
 Pipelines, redirection, command substitution, scripting, job control, and POSIX shell semantics are outside the current v0.1 parser.
 
-## Integrated tools
-
-| Command | Upstream target | Purpose |
-|---|---|---|
-| `my2s edit` / `edit` | `ysedit` | YSEdit editor |
-| `my2s build` / `build` | `ycomp` | YComp build driver |
-| `my2s ypp` / `ypp` | `gypp` | Y++ compiler |
-| `my2s y` / `y` | `gyy` | Y_ compiler |
-| `my2s shay` / `shay` | `shlang` | Shay compiler |
-| `my2s ishai` / `ishai` | `ishai` | Shay interpreter |
+## Integrated tool runtime
 
 The Y_ upstream CMake project builds `gyy` but does not create the runtime archive required by its native compilation path. MY2S builds that archive from Y_'s runtime sources and generated embedded libraries, then supplies its exact path to `gyy` at compile time.
 
@@ -50,4 +59,4 @@ CTest includes MY2S parser and environment unit tests, Y++, Y_, and Shay native 
 
 ## Distribution
 
-CPack generates a ZIP package containing the binaries, upstream licenses, YSEdit syntax files, YComp templates, documentation, and configuration. `install.ps1` performs a per-user installation to `%LOCALAPPDATA%\Programs\MY2S` and adds `bin` to the user's PATH. `uninstall.ps1` removes that installation and PATH entry.
+CPack generates a ZIP package containing the binaries, upstream licenses, YSEdit syntax files, YComp templates, documentation, and configuration. `install.ps1` performs a per-user installation to `%LOCALAPPDATA%\\Programs\\MY2S` and adds `bin` to the user's PATH. `uninstall.ps1` removes that installation and PATH entry.
