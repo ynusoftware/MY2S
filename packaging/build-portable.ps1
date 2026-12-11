@@ -118,8 +118,8 @@ Copy-Item -LiteralPath $IconPath -Destination (Join-Path $tabbyDestination "MY2S
 $shortcutPath = Join-Path $OutputDir "MY2S Terminal.lnk"
 $wsh = New-Object -ComObject WScript.Shell
 $shortcut = $wsh.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = $tabbyExe
-$shortcut.WorkingDirectory = $tabbyDestination
+$shortcut.TargetPath = Join-Path $OutputDir "my2s.exe"
+$shortcut.WorkingDirectory = $OutputDir
 $shortcut.IconLocation = (Join-Path $tabbyDestination "MY2S.ico") + ",0"
 $shortcut.Description = "MY2S Terminal (Tabby)"
 $shortcut.Save()
