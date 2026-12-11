@@ -1,7 +1,7 @@
 name: MY2S Windows x64
 on:
   push:
-    branches: [main, feature/native-toolchain-integration, feature/standalone-windows-runtime]
+    branches: [main, feature/native-toolchain-integration, feature/standalone-windows-runtime, feature/msys2-style-terminal-bash]
   pull_request:
     branches: [main]
   workflow_dispatch:
