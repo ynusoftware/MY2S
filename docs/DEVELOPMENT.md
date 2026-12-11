@@ -1,44 +1,53 @@
 # MY2S v0.1 development guide
 
-## Runtime and shell
+## Architecture
 
-MY2S owns a native Windows runtime. `my2s_runtime` provides:
-- Unicode Windows environment import and case-insensitive variable access.
-- Windows path and current-directory handling.
-- Process creation through `CreateProcessW`, Windows argument quoting, and exit-code collection.
+- `my2s.exe`: Unicode-aware Windows launcher and command dispatcher.
+- `mysh.exe`: MY2S-owned interactive command shell.
+- `my2s_runtime`: shared Unicode environment, filesystem path, process, and editor-bootstrap services.
+- YSEdit, YComp, Y++, Y_, and Shay: actual upstream source projects built as CMake subprojects at immutable commit pins.
+- Bash: optional external executable discovered on PATH; it is not bundled.
 
-`mysh.exe` is the first MY2S shell. It currently supports `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. It supports single- and double-quoted arguments, `%NAME%` expansion, and launches native Windows executables found through PATH. MYSH's `edit`, `build`, `ypp`, `y`, `shay`, and `ishai` commands dispatch to the integrated toolchain.
+## MYSH
 
-Bash remains an external shell. `my2s shell bash` locates `bash.exe` on PATH and starts it as a login shell. MY2S does not download or bundle Bash.
+Built-ins: `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. The tokenizer supports single/double quotes and preserves Windows path backslashes. `%NAME%` expands environment variables. Environment updates are reflected in the process environment so child tools inherit them. Current directory changes persist for the shell session.
 
-## Integrated development tools
+Integrated command aliases: `edit`, `build`, `ypp`, `y`, `shay`, and `ishai`. MYSH prepends its sibling tool directory to PATH at startup, so YComp recipes and compiler subprocesses can locate the integrated tools.
 
-| MY2S command | Upstream target | Purpose |
+Pipelines, redirection, command substitution, scripting, job control, and POSIX shell semantics are outside the current v0.1 parser.
+
+## Integrated tools
+
+| Command | Upstream target | Purpose |
 |---|---|---|
-| `my2s edit` / `edit` in MYSH | `ysedit` | YSEdit editor |
-| `my2s build` / `build` in MYSH | `ycomp` | YComp build driver |
-| `my2s ypp` / `ypp` in MYSH | `gypp` | Y++ compiler |
-| `my2s y` / `y` in MYSH | `gyy` | Y_ compiler |
-| `my2s shay` / `shay` in MYSH | `shlang` | Shay compiler |
-| `my2s ishai` / `ishai` in MYSH | `ishai` | Shay interpreter |
+| `my2s edit` / `edit` | `ysedit` | YSEdit editor |
+| `my2s build` / `build` | `ycomp` | YComp build driver |
+| `my2s ypp` / `ypp` | `gypp` | Y++ compiler |
+| `my2s y` / `y` | `gyy` | Y_ compiler |
+| `my2s shay` / `shay` | `shlang` | Shay compiler |
+| `my2s ishai` / `ishai` | `ishai` | Shay interpreter |
 
-The upstream projects are fetched at immutable commits and compiled in the same CMake build. Their own compiler frontends, runtimes, and standard-library assets remain authoritative.
+The Y_ upstream CMake project builds `gyy` but does not create the runtime archive required by its native compilation path. MY2S builds that archive from Y_'s runtime sources and generated embedded libraries, then supplies its exact path to `gyy` at compile time.
 
-## Build
+## YSEdit
 
-Requirements: Windows x86_64, Visual Studio 2022 C++ build tools and Windows SDK, ClangCL, CMake 3.24+, Git, and Ninja (optional when using the Visual Studio generator).
+The build packages upstream YSEdit syntax definitions plus `syntax/y_.txt`. On first launch, MY2S creates a per-user syntax directory and a default `.yseditrc` if one does not already exist. Existing user settings are not overwritten. The default editor colors match the MY2S terminal palette.
+
+## YComp templates
+
+Templates under `templates/` cover Y++, Y_, Shay, and C++ projects. Copy the relevant `CompilFileY.compy` into a project root and adjust its source/output variables. The recipe commands invoke the actual compiler targets through PATH.
+
+## Build and test
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
+cpack --config build/CPackConfig.cmake -C Release -G ZIP
 ```
 
-All runtime executables are collected under the shared build `bin` directory (with a configuration subdirectory for multi-config generators). The install step collects them under the selected install prefix's `bin` directory.
+CTest includes MY2S parser and environment unit tests, Y++, Y_, and Shay native compiler/run smoke tests, and YComp's upstream integration test. Shay's two shell-script test suites invoke POSIX `sh`, so they are disabled on Windows pending a native test harness.
 
-## Known v0.1 limitations
+## Distribution
 
-- MYSH is a deliberately small command shell; pipes, redirection, scripting, command substitution, job control, and POSIX semantics are not implemented yet.
-- Bash is discovered from PATH and is not included in the distribution.
-- The upstream Shay CTest scripts invoke POSIX `sh`; those two tests are disabled on Windows until a native test harness is added. Shay itself is still built as native targets.
-- Windows CI is the validation gate. Do not infer platform support solely from a successful configure.
+CPack generates a ZIP package containing the binaries, upstream licenses, YSEdit syntax files, YComp templates, documentation, and configuration. `install.ps1` performs a per-user installation to `%LOCALAPPDATA%\Programs\MY2S` and adds `bin` to the user's PATH. `uninstall.ps1` removes that installation and PATH entry.
