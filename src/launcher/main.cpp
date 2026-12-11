@@ -124,6 +124,9 @@ int launch(const fs::path& exe, const std::vector<std::wstring>& args, const fs:
     auto oldYArchive = getEnv(L"Y_RUNTIME_ARCHIVE");
     auto oldYInclude = getEnv(L"Y_RUNTIME_INCLUDE_DIR");
     auto oldYpp = getEnv(L"GYPP_RUNTIME_LIBRARY");
+    auto oldHome = getEnv(L"HOME");
+    auto oldUserProfile = getEnv(L"USERPROFILE");
+    auto oldMy2sHome = getEnv(L"MY2S_HOME");
     auto bin = root / L"bin";
     auto home = root / L"home" / L"default";
     std::error_code ec;
@@ -141,6 +144,9 @@ int launch(const fs::path& exe, const std::vector<std::wstring>& args, const fs:
     restoreEnv(L"Y_RUNTIME_ARCHIVE", oldYArchive);
     restoreEnv(L"Y_RUNTIME_INCLUDE_DIR", oldYInclude);
     restoreEnv(L"GYPP_RUNTIME_LIBRARY", oldYpp);
+    restoreEnv(L"HOME", oldHome);
+    restoreEnv(L"USERPROFILE", oldUserProfile);
+    restoreEnv(L"MY2S_HOME", oldMy2sHome);
 
     if (!started) {
         std::wcerr << L"my2s: CreateProcessW failed (" << error << L")\n";
@@ -236,7 +242,7 @@ int openTabby(const fs::path& root) {
 }
 }
 
-int wmain(int argc, wchar_t** argv) {
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int parsedArgc = 0;
     wchar_t** parsedArgv = CommandLineToArgvW(GetCommandLineW(), &parsedArgc);
     if (!parsedArgv) return 2;
