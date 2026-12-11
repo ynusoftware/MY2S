@@ -201,7 +201,7 @@ int openTabby(const fs::path& root) {
         << "      cwd: " << yamlQuote(home.wstring()) << "\n"
         << "      env:\n"
         << "        HOME: " << yamlQuote(home.wstring()) << "\n"
-        << "        USERPROFILE: " << yamlQuote(home) << "\n"
+        << "        USERPROFILE: " << yamlQuote(home.wstring()) << "\n"
         << "        MY2S_HOME: " << yamlQuote(home) << "\n";
     out.close();
 
