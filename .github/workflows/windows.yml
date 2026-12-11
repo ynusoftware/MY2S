@@ -1,7 +1,7 @@
 name: MY2S Windows x64
 on:
   push:
-    branches: [main, feature/native-toolchain-integration, feature/standalone-windows-runtime, feature/msys2-style-terminal-bash, feature/msys2-terminal-bash-validated]
+    branches: [main, feature/native-toolchain-integration, feature/standalone-windows-runtime, feature/msys2-style-terminal-bash, feature/msys2-terminal-bash-validated, feature/mintty-native-terminal]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         run: |
           $toolchainRoot = Split-Path $env:LLVM_MINGW_BIN -Parent
-          .\\packaging\\build-portable.ps1 -ToolchainRoot $toolchainRoot -Msys2Root "C:\msys64" -AlacrittyExe $env:ALACRITTY_EXE
+          .\\packaging\\build-portable.ps1 -ToolchainRoot $toolchainRoot -Msys2Root "C:\msys64"
       - name: Upload standalone MY2S distribution
         uses: actions/upload-artifact@v4
         with:
