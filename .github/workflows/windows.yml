@@ -1,0 +1,18 @@
+name: MY2S Windows x64
+on:
+  push:
+    branches: [main, feature/native-toolchain-integration]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure with ClangCL
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL
+      - name: Build all integrated tools
+        run: cmake --build build --config Release --parallel
+      - name: Run MY2S tests
+        run: ctest --test-dir build -C Release --output-on-failure
