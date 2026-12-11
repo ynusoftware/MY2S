@@ -58,9 +58,25 @@ if(TARGET gyy)
 endif()
 if(MY2S_BUILD_SHAY)
  FetchContent_Declare(shay_source GIT_REPOSITORY https://github.com/theprojectcreatorof2amthoughts/Shay.git GIT_TAG af1a1b0999149d44cebd9fd15cea10840e915ade)
- FetchContent_MakeAvailable(shay_source)
+ # Shay's upstream shell-script suites require POSIX sh. On Windows, patch
+ # only the test-registration block before adding the upstream project.
  if(WIN32)
-  set_tests_properties(shay_toolchain_suite shay_entry_package_suite PROPERTIES DISABLED TRUE)
+  FetchContent_GetProperties(shay_source)
+  if(NOT shay_source_POPULATED)
+   FetchContent_Populate(shay_source)
+  endif()
+  set(shay_cmake "${shay_source_SOURCE_DIR}/CMakeLists.txt")
+  file(READ "${shay_cmake}" shay_cmake_text)
+  string(REPLACE "enable_testing()\nadd_test(NAME shay_toolchain_suite"
+                 "if(NOT WIN32)\nenable_testing()\nadd_test(NAME shay_toolchain_suite"
+                 shay_cmake_text "${shay_cmake_text}")
+  string(REPLACE "install(FILES src/pyinit_runtime.hpp DESTINATION share/shay/include)"
+                 "endif()\ninstall(FILES src/pyinit_runtime.hpp DESTINATION share/shay/include)"
+                 shay_cmake_text "${shay_cmake_text}")
+  file(WRITE "${shay_cmake}" "${shay_cmake_text}")
+  add_subdirectory("${shay_source_SOURCE_DIR}" "${shay_source_BINARY_DIR}")
+ else()
+  FetchContent_MakeAvailable(shay_source)
  endif()
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/NativeWindows.cmake")
