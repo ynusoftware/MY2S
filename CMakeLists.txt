@@ -44,12 +44,17 @@ if(MY2S_BUILD_SHAY)
 endif()
 if(TARGET ysedit)
  set_target_properties(ysedit PROPERTIES OUTPUT_NAME ysedit)
+ file(COPY "${ysedit_source_SOURCE_DIR}/syntax/" DESTINATION "${CMAKE_BINARY_DIR}/share/my2s/ysedit/syntax")
+ file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/syntax/" DESTINATION "${CMAKE_BINARY_DIR}/share/my2s/ysedit/syntax")
+ install(DIRECTORY "${ysedit_source_SOURCE_DIR}/syntax/" DESTINATION "${CMAKE_INSTALL_DATADIR}/my2s/ysedit/syntax")
+ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/syntax/" DESTINATION "${CMAKE_INSTALL_DATADIR}/my2s/ysedit/syntax")
 endif()
 
 add_library(my2s_runtime STATIC
  src/runtime/environment.cpp
  src/runtime/path.cpp
  src/runtime/process.cpp
+ src/runtime/editor.cpp
 )
 target_include_directories(my2s_runtime PUBLIC include)
 target_compile_features(my2s_runtime PUBLIC cxx_std_20)
