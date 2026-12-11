@@ -34,9 +34,11 @@ int Shell::run(){
  std::wstring module(32768,L'\0');DWORD length=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));
  if(length&&length<module.size()){module.resize(length);auto bin=std::filesystem::path(module).parent_path();auto toolchainBin=bin.parent_path()/L"toolchain"/L"bin";
   auto msysBin=bin.parent_path()/L"runtime"/L"msys2"/L"usr"/L"bin";
+  auto mingwBin=bin.parent_path()/L"runtime"/L"mingw64"/L"bin";
   std::wstring searchPath=bin.wstring()+L";";
   if(std::filesystem::exists(toolchainBin))searchPath+=toolchainBin.wstring()+L";";
   if(std::filesystem::exists(msysBin))searchPath+=msysBin.wstring()+L";";
+  if(std::filesystem::exists(mingwBin))searchPath+=mingwBin.wstring()+L";";
   environment_.set(L"PATH",searchPath+environment_.get(L"PATH"));environment_.set(L"EDITOR",(bin/L"ysedit.exe").wstring());}
  while(running_){
   auto current=paths_.current_directory().wstring();auto home=environment_.get(L"USERPROFILE");
