@@ -6,6 +6,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Msys2Root,
 
+    [Parameter(Mandatory = $true)]
+    [string]$AlacrittyExe,
+
     [string]$BuildDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "build"),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\\MY2S")
 )
@@ -13,6 +16,7 @@ param(
 $ErrorActionPreference = "Stop"
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
 $Msys2Root = (Resolve-Path -LiteralPath $Msys2Root).Path
+$AlacrittyExe = (Resolve-Path -LiteralPath $AlacrittyExe).Path
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 $toolBin = Join-Path $ToolchainRoot "bin"
@@ -49,10 +53,10 @@ if ($LASTEXITCODE -ne 0) { throw "CMake install failed with exit code $LASTEXITC
 $destinationToolchain = Join-Path $OutputDir "toolchain"
 Copy-Item -LiteralPath $ToolchainRoot -Destination $destinationToolchain -Recurse -Force
 
-# Bundle the MSYS2 runtime/userland needed by mintty and Bash. End users do not
-# need an independently installed MSYS2 environment.
+# Bundle the MSYS2 runtime/userland needed by Bash. End users do not need an
+# independently installed MSYS2 environment.
 $msysBin = Join-Path $Msys2Root "usr\\bin"
-foreach ($required in @("mintty.exe", "bash.exe", "msys-2.0.dll")) {
+foreach ($required in @("bash.exe", "msys-2.0.dll")) {
     if (-not (Test-Path -LiteralPath (Join-Path $msysBin $required))) {
         throw "Bundled Bash runtime is missing usr\\bin\\$required"
     }
@@ -68,6 +72,13 @@ foreach ($directory in @("usr\\bin", "usr\\lib", "usr\\share", "etc")) {
     }
 }
 
+$terminalDir = Join-Path $OutputDir "runtime\\terminal"
+New-Item -ItemType Directory -Force -Path $terminalDir | Out-Null
+Copy-Item -LiteralPath $AlacrittyExe -Destination (Join-Path $terminalDir "alacritty.exe") -Force
+$configDir = Join-Path $OutputDir "config"
+New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "alacritty.toml") -Destination (Join-Path $configDir "alacritty.toml") -Force
+
 $requiredApps = @("my2s.exe", "mysh.exe", "ysedit.exe", "ycomp.exe", "gy++.exe", "gyy.exe", "shlang.exe", "ishai.exe")
 $bin = Join-Path $OutputDir "bin"
 foreach ($app in $requiredApps) {
@@ -79,5 +90,5 @@ foreach ($app in $requiredApps) {
 Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
 Write-Host "Bundled compiler toolchain: $destinationToolchain"
-Write-Host "Bundled terminal: mintty; bundled shell: Bash; no separate MSYS2 installation is required." -ForegroundColor Green
+Write-Host "Bundled terminal: Alacritty; bundled shell: Bash; no separate MSYS2 installation is required." -ForegroundColor Green
 Write-Host "Test this folder on a clean Windows x64 machine before creating MY2S-Setup.exe."
