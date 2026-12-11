@@ -2,12 +2,14 @@
 #include <windows.h>
 #include "my2s/shell.hpp"
 #include "my2s/parser.hpp"
+#include "my2s/editor.hpp"
 #include <iostream>
 namespace my2s {
 std::wstring Shell::expand(const std::wstring& in)const{std::wstring out;for(size_t i=0;i<in.size();){if(in[i]==L'%'){auto end=in.find(L'%',i+1);if(end!=std::wstring::npos){out+=environment_.get(in.substr(i+1,end-i-1));i=end+1;continue;}}out+=in[i++];}return out;}
 void Shell::execute_line(const std::wstring& line){
  ParsedCommand c;std::wstring error;if(!parse_command_line(line,c,error)){std::wcerr<<L"mysh: "<<error<<L"\n";last_exit_code_=2;return;}if(c.name.empty())return;
  for(auto& a:c.arguments)a=expand(a);
+ if(c.name==L"edit")prepare_editor_configuration();
  if(c.name==L"exit"){running_=false;if(!c.arguments.empty())try{last_exit_code_=std::stoi(c.arguments[0]);}catch(...){last_exit_code_=2;}return;}
  if(c.name==L"echo"){for(size_t i=0;i<c.arguments.size();++i)std::wcout<<(i?L" ":L"")<<c.arguments[i];std::wcout<<L"\n";last_exit_code_=0;return;}
  if(c.name==L"pwd"){std::wcout<<paths_.current_directory().wstring()<<L"\n";last_exit_code_=0;return;}
