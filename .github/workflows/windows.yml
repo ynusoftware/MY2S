@@ -57,7 +57,7 @@ jobs:
         shell: pwsh
         run: |
           $toolchainRoot = Split-Path $env:LLVM_MINGW_BIN -Parent
-          .\\packaging\\build-portable.ps1 -ToolchainRoot $toolchainRoot -Msys2Root "C:\msys64"
+          .\\packaging\\build-portable.ps1 -ToolchainRoot $toolchainRoot -Msys2Root "C:\msys64" -AlacrittyExe $env:ALACRITTY_EXE
       - name: Upload standalone MY2S distribution
         uses: actions/upload-artifact@v4
         with:
