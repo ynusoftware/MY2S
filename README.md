@@ -45,7 +45,7 @@ The installer copies MY2S to `%LOCALAPPDATA%\\Programs\\MY2S` and adds its `bin`
 
 ```powershell
 ysedit main.cpp
-ycomp build
+ycomp
 gy++ main.ysrpp
 gyy main.ysrc
 shlang main.shay
