@@ -6,9 +6,6 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Msys2Root,
 
-    [Parameter(Mandatory = $true)]
-    [string]$AlacrittyExe,
-
     [string]$BuildDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "build"),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\\MY2S")
 )
@@ -16,7 +13,6 @@ param(
 $ErrorActionPreference = "Stop"
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
 $Msys2Root = (Resolve-Path -LiteralPath $Msys2Root).Path
-$AlacrittyExe = (Resolve-Path -LiteralPath $AlacrittyExe).Path
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 $toolBin = Join-Path $ToolchainRoot "bin"
@@ -56,7 +52,7 @@ Copy-Item -LiteralPath $ToolchainRoot -Destination $destinationToolchain -Recurs
 # Bundle the MSYS2 runtime/userland needed by Bash. End users do not need an
 # independently installed MSYS2 environment.
 $msysBin = Join-Path $Msys2Root "usr\\bin"
-foreach ($required in @("bash.exe", "msys-2.0.dll")) {
+foreach ($required in @("bash.exe", "msys-2.0.dll", "mintty.exe")) {
     if (-not (Test-Path -LiteralPath (Join-Path $msysBin $required))) {
         throw "Bundled Bash runtime is missing usr\\bin\\$required"
     }
@@ -83,13 +79,6 @@ foreach ($directory in @("usr\\bin", "usr\\lib", "usr\\share", "etc")) {
         Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
     }
 }
-
-$terminalDir = Join-Path $OutputDir "runtime\\terminal"
-New-Item -ItemType Directory -Force -Path $terminalDir | Out-Null
-Copy-Item -LiteralPath $AlacrittyExe -Destination (Join-Path $terminalDir "alacritty.exe") -Force
-$configDir = Join-Path $OutputDir "config"
-New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot "alacritty.toml") -Destination (Join-Path $configDir "alacritty.toml") -Force
 
 # Fail packaging early if any requested developer command is absent.
 foreach ($tool in @("git.exe", "make.exe", "cmake.exe")) {
@@ -120,5 +109,5 @@ Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
 Write-Host "Bundled compiler toolchains: LLVM-MinGW (Clang) and MSYS2 MinGW-w64 (GCC/G++)"
 Write-Host "Bundled tools: Git, GNU Make, CMake, GCC, G++, and Clang." -ForegroundColor Green
-Write-Host "Bundled terminal: Alacritty; bundled shell: Bash; no separate MSYS2 installation is required." -ForegroundColor Green
+Write-Host "Bundled terminal: Mintty; bundled shell: Bash; no separate MSYS2 or Mintty installation is required." -ForegroundColor Green
 Write-Host "Test this folder on a clean Windows x64 machine before creating MY2S-Setup.exe."
