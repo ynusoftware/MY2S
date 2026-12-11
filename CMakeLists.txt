@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(MY2S VERSION 0.1.0 LANGUAGES C CXX)
+include(GNUInstallDirs)
 if(NOT WIN32)
   message(FATAL_ERROR "MY2S v0.1 currently targets native Windows only.")
 endif()
