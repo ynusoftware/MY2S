@@ -36,6 +36,24 @@ if(MY2S_BUILD_Y)
  FetchContent_Declare(y_source GIT_REPOSITORY https://github.com/theprojectcreatorof2amthoughts/Y_.git GIT_TAG 16766e8c131e22c698d12d51b50a5f3ac0c51192)
  FetchContent_MakeAvailable(y_source)
 endif()
+if(TARGET gyy)
+ add_library(my2s_yruntime STATIC
+  "${y_source_SOURCE_DIR}/src/y_.c"
+  "${y_source_SOURCE_DIR}/src/memory.c"
+  "${y_source_SOURCE_DIR}/src/file_io.c"
+  "${y_source_BINARY_DIR}/generated/embedded_libraries.c"
+ )
+ add_dependencies(my2s_yruntime gyy_runtime_assets)
+ target_include_directories(my2s_yruntime PRIVATE "${y_source_SOURCE_DIR}/src")
+ set_target_properties(my2s_yruntime PROPERTIES OUTPUT_NAME yruntime)
+ target_compile_definitions(gyy PRIVATE
+  GY_Y_RUNTIME_ARCHIVE="$<TARGET_FILE:my2s_yruntime>"
+ )
+ add_dependencies(gyy my2s_yruntime)
+ install(TARGETS my2s_yruntime ARCHIVE DESTINATION ylib/runtime)
+ install(FILES "${y_source_SOURCE_DIR}/src/y_.h" DESTINATION include/y_)
+ install(DIRECTORY "${y_source_SOURCE_DIR}/yinclude/" DESTINATION yinclude FILES_MATCHING PATTERN "*.hly")
+endif()
 if(MY2S_BUILD_SHAY)
  FetchContent_Declare(shay_source GIT_REPOSITORY https://github.com/theprojectcreatorof2amthoughts/Shay.git GIT_TAG af1a1b0999149d44cebd9fd15cea10840e915ade)
  FetchContent_MakeAvailable(shay_source)
