@@ -1,7 +1,7 @@
 name: MY2S Windows x64
 on:
   push:
-    branches: [main, feature/native-toolchain-integration]
+    branches: [main, feature/native-toolchain-integration, feature/standalone-windows-runtime]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -33,15 +33,18 @@ jobs:
           clang++ --version
           ninja --version
       - name: Configure with Ninja and Clang
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu -DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu -DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu -DMY2S_STATIC_WINDOWS_RUNTIME=ON
       - name: Build all integrated tools
         run: cmake --build build --parallel
       - name: Run runtime, compiler, and language smoke tests
         run: ctest --test-dir build --output-on-failure
-      - name: Package MY2S
-        run: cpack --config build/CPackConfig.cmake -G ZIP
-      - name: Upload MY2S distribution
+      - name: Stage standalone MY2S distribution
+        shell: pwsh
+        run: |
+          $toolchainRoot = Split-Path $env:LLVM_MINGW_BIN -Parent
+          .\\packaging\\build-portable.ps1 -ToolchainRoot $toolchainRoot
+      - name: Upload standalone MY2S distribution
         uses: actions/upload-artifact@v4
         with:
-          name: MY2S-windows-x64
-          path: MY2S-0.1.0-win64.zip
+          name: MY2S-standalone-windows-x64
+          path: dist/MY2S/**
