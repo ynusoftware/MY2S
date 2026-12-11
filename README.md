@@ -52,7 +52,7 @@ shlang main.shay
 ishai main.shaii
 ```
 
-To open the integrated shell, run `my2s` or `mysh`. To remove MY2S, run the installed `uninstall.ps1`.
+To open the integrated shell in Mintty, run `my2s`. Launching `mysh.exe` directly bypasses the terminal launcher. To remove MY2S, run the installed `uninstall.ps1`.
 
 ## MYSH
 
