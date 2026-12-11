@@ -21,7 +21,7 @@ void Shell::execute_line(const std::wstring& line){
  if(c.name==L"edit")exe=L"ysedit.exe";else if(c.name==L"build")exe=L"ycomp.exe";else if(c.name==L"ypp")exe=L"gy++.exe";else if(c.name==L"y")exe=L"gyy.exe";else if(c.name==L"shay")exe=L"shlang.exe";else if(c.name==L"ishai")exe=L"ishai.exe";else exe=c.name;
  if(exe.find(L'.')==std::wstring::npos)exe+=L".exe";
  auto resolved=paths_.resolve(exe);
- if(!resolved){DWORD n=GetModuleFileNameW(nullptr,nullptr,0);(void)n;std::wstring module(32768,L'\0');DWORD len=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));if(len&&len<module.size()){module.resize(len);auto sibling=std::filesystem::path(module).parent_path()/exe;if(std::filesystem::exists(sibling))resolved=sibling;}}
+ if(!resolved){std::wstring module(32768,L'\0');DWORD len=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));if(len&&len<module.size()){module.resize(len);auto sibling=std::filesystem::path(module).parent_path()/exe;if(std::filesystem::exists(sibling))resolved=sibling;}}
  if(!resolved){std::wcerr<<L"mysh: command not found: "<<c.name<<L"\n";last_exit_code_=127;return;}
  auto result=processes_.execute(resolved->wstring(),c.arguments);last_exit_code_=static_cast<int>(result.exit_code);if(result.error)std::wcerr<<L"mysh: process launch failed ("<<result.error<<L")\n";
 }
