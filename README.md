@@ -52,13 +52,13 @@ shlang main.shay
 ishai main.shaii
 ```
 
-To open the integrated shell in Mintty, run `my2s`. Launching `mysh.exe` directly bypasses the terminal launcher. To remove MY2S, run the installed `uninstall.ps1`.
+To open the integrated shell in the bundled portable Tabby terminal, run `my2s`. Tabby opens the MYSH profile by default. To remove MY2S, run the installed `uninstall.ps1`.
 
 ## MYSH
 
 Built-ins: `cd`, `pwd`, `echo`, `set`, `unset`, `clear`, `which`, `help`, and `exit`. It supports quoted arguments, Windows path separators, and `%NAME%` variable expansion. Native executables are resolved through PATH. The integrated aliases `edit`, `build`, `ypp`, `y`, `shay`, and `ishai` are available directly inside MYSH.
 
-MY2S bundles Mintty and the MSYS2 Bash runtime. The launcher opens MYSH in a separate Mintty window, not a Windows console. Bash can also be started with `my2s shell bash`.
+MY2S bundles portable Tabby and launches the native MYSH executable as its default local profile. MYSH is a native Windows process; Bash, Mintty, MSYS2, and Cygwin are not part of the MY2S runtime.
 
 ## YSEdit integration
 
@@ -70,4 +70,15 @@ Ready-to-copy `CompilFileY.compy` templates are provided under `share/my2s/templ
 
 ## Current boundaries
 
-MYSH v0.1 is a small native command shell, not a POSIX shell: pipelines, redirection, command substitution, scripting, and job control are not implemented. Bash remains optional and external. Shay's two upstream test scripts require POSIX `sh` and are disabled on Windows; the separate Shay native compiler smoke test remains enabled. Windows CI results, not configuration success alone, determine supported status.
+MYSH v0.1 is a small native command shell, not a POSIX shell: pipelines, redirection, command substitution, scripting, and job control are not implemented. Shay's two upstream test scripts require POSIX `sh` and are disabled on Windows; the separate Shay native compiler smoke test remains enabled. Windows CI results, not configuration success alone, determine supported status.
+
+
+## Portable packaging
+
+The portable packager accepts a standalone LLVM-MinGW toolchain and a native Windows tools bundle with git, cmake, make, and gcc subfolders. It downloads and verifies the official Tabby portable-x64 release automatically. It prompts for a custom .ico file and applies it to the generated MY2S Terminal.lnk shortcut (the shortcut's icon; Tabby's signed application binary is left untouched).
+
+```powershell
+.\packaging\build-portable.ps1 -ToolchainRoot "C:\tools\llvm-mingw" -NativeToolsRoot "C:\tools\my2s-native" -IconPath "C:\branding\my2s.ico"
+```
+
+The packager rejects msys-2.0.dll, cygwin1.dll, bash.exe, and mintty.exe anywhere in the staged package. The Git bundle must therefore be a native Windows Git build without an MSYS runtime.
