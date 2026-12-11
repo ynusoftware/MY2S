@@ -19,8 +19,10 @@ int launch(const std::filesystem::path& exe,const std::vector<std::wstring>& arg
  auto getEnv=[](const wchar_t* name){DWORD n=GetEnvironmentVariableW(name,nullptr,0);std::vector<wchar_t> value(n?n:1);if(n)GetEnvironmentVariableW(name,value.data(),n);return std::pair<std::wstring,bool>{n?std::wstring(value.data()):L"",n!=0};};
  auto oldPath=getEnv(L"PATH"),oldShay=getEnv(L"SHAY_STDLIB"),oldYArchive=getEnv(L"Y_RUNTIME_ARCHIVE"),oldYInclude=getEnv(L"Y_RUNTIME_INCLUDE_DIR"),oldYpp=getEnv(L"GYPP_RUNTIME_LIBRARY");
  auto toolchainBin=prefix/L"toolchain"/L"bin";
+ auto msysBin=prefix/L"runtime"/L"msys2"/L"usr"/L"bin";
  std::wstring combinedPath=runtimeBin.wstring()+L";";
  if(std::filesystem::exists(toolchainBin))combinedPath+=toolchainBin.wstring()+L";";
+ if(std::filesystem::exists(msysBin))combinedPath+=msysBin.wstring()+L";";
  combinedPath+=oldPath.first;
  SetEnvironmentVariableW(L"PATH",combinedPath.c_str());
  auto shayLib=prefix/L"share"/L"shay"/L"siil";if(std::filesystem::exists(shayLib))SetEnvironmentVariableW(L"SHAY_STDLIB",shayLib.c_str());
@@ -43,8 +45,19 @@ int main(){
  std::wstring tool;int result=0;
  if(command==L"shell"){
   std::wstring which=argc>first?argv[first++]:L"mysh";
-  if(which==L"mysh")tool=L"mysh.exe";
-  else if(which==L"bash"){
+  if(which==L"mysh"||which==L"bash"){
+   auto prefix=bin.parent_path();auto msysBin=prefix/L"runtime"/L"msys2"/L"usr"/L"bin";
+   auto mintty=msysBin/L"mintty.exe";
+   if(std::filesystem::exists(mintty)){
+    auto shellExe=which==L"bash"?(msysBin/L"bash.exe"):(bin/L"mysh.exe");
+    if(!std::filesystem::exists(shellExe)){std::wcerr<<L"my2s: requested shell is missing: "<<shellExe.wstring()<<L"\\n";LocalFree(argv);return 127;}
+    FreeConsole();
+    result=launch(mintty,{L"-t",L"MY2S",L"-e",shellExe.wstring(),which==L"bash"?L"--login":L""},bin);
+    LocalFree(argv);return result;
+   }
+   if(which==L"mysh")tool=L"mysh.exe";
+   else{std::wcerr<<L"my2s: bundled Bash terminal is missing. Reinstall MY2S with its terminal runtime.\\n";LocalFree(argv);return 127;}
+  }else if(which==L"bash"){
    DWORD n=SearchPathW(nullptr,L"bash.exe",nullptr,0,nullptr,nullptr);
    if(!n){std::wcerr<<L"my2s: bash.exe was not found on PATH. Install Bash or select mysh.\n";LocalFree(argv);return 127;}
    std::vector<wchar_t> bashPath(n+1);SearchPathW(nullptr,L"bash.exe",nullptr,static_cast<DWORD>(bashPath.size()),bashPath.data(),nullptr);
