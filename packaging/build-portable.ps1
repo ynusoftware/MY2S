@@ -173,13 +173,13 @@ foreach ($moduleDirectory in $cmakeModules) {
 Copy-Item -LiteralPath $ninjaSource -Destination (Join-Path $ninjaBin "ninja.exe") -Force
 Copy-Item -LiteralPath $ToolchainRoot -Destination $toolchainDestination -Recurse -Force
 
-# Reject compatibility runtimes. In particular, never add BusyBox/Bash back.
+# Reject MSYS2/Cygwin runtime DLLs immediately. Bash is handled after all
+# package sources have been staged so an incidental copy can be removed and
+# its exact origin in the staged tree is reported instead of aborting packaging.
 $runtimeDlls = Get-ChildItem -LiteralPath $OutputDir -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
 if ($runtimeDlls) { throw "Package contains msys-2.0.dll: $($runtimeDlls[0].FullName)" }
 $cygwinDlls = Get-ChildItem -LiteralPath $OutputDir -Filter "cygwin1.dll" -File -Recurse -ErrorAction SilentlyContinue
 if ($cygwinDlls) { throw "Package contains cygwin1.dll: $($cygwinDlls[0].FullName)" }
-$bashFiles = Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
-if ($bashFiles) { throw "Package contains bash.exe. MY2S does not bundle Bash or BusyBox." }
 
 $tabbyDestination = Join-Path $OutputDir "terminal"
 New-Item -ItemType Directory -Force -Path $tabbyDestination | Out-Null
@@ -190,6 +190,18 @@ $tabbyExe = Join-Path $tabbyDestination "Tabby.exe"
 $dataDir = Join-Path $tabbyDestination "data"
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 Copy-Item -LiteralPath $IconPath -Destination (Join-Path $tabbyDestination "MY2S.ico") -Force
+
+# MY2S does not ship Bash or BusyBox. Strip incidental copies from upstream
+# tool distributions and report each path; the final audit below verifies none
+# remain in the staged package.
+$forbiddenShellFiles = @(
+    Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $OutputDir -Filter "busybox*.exe" -File -Recurse -ErrorAction SilentlyContinue
+)
+foreach ($shellFile in $forbiddenShellFiles) {
+    Write-Warning "Excluding forbidden shell utility from package: $($shellFile.FullName)"
+    Remove-Item -LiteralPath $shellFile.FullName -Force
+}
 
 # A portable Tabby data directory keeps configuration inside the MY2S package.
 # The MYSH profile itself is written by my2s.exe at launch so it survives relocation.
@@ -212,7 +224,7 @@ foreach ($app in $requiredApps) {
 Copy-Item -LiteralPath (Join-Path $bin "my2s.exe") -Destination (Join-Path $OutputDir "my2s.exe") -Force
 
 # Final package audit: no MSYS2/Cygwin runtime or shell compatibility executables.
-$forbiddenNames = @("msys-2.0.dll", "cygwin1.dll", "bash.exe", "mintty.exe")
+$forbiddenNames = @("msys-2.0.dll", "cygwin1.dll", "bash.exe", "busybox.exe", "busybox64.exe", "mintty.exe")
 foreach ($name in $forbiddenNames) {
     $found = Get-ChildItem -LiteralPath $OutputDir -Filter $name -File -Recurse -ErrorAction SilentlyContinue
     if ($found) { throw "Forbidden compatibility runtime file found in package: $($found[0].FullName)" }
