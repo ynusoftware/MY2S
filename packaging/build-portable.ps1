@@ -191,13 +191,16 @@ $dataDir = Join-Path $tabbyDestination "data"
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 Copy-Item -LiteralPath $IconPath -Destination (Join-Path $tabbyDestination "MY2S.ico") -Force
 
-# MY2S does not ship Bash. Some upstream tool distributions may contain an
-# incidental bash.exe; strip any such file from the staged package and report
-# its path so the source can be identified without ever shipping it.
-$bashFiles = @(Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue)
-foreach ($bashFile in $bashFiles) {
-    Write-Warning "Excluding forbidden Bash executable from package: $($bashFile.FullName)"
-    Remove-Item -LiteralPath $bashFile.FullName -Force
+# MY2S does not ship Bash or BusyBox. Strip incidental copies from upstream
+# tool distributions and report each path; the final audit below verifies none
+# remain in the staged package.
+$forbiddenShellFiles = @(
+    Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $OutputDir -Filter "busybox*.exe" -File -Recurse -ErrorAction SilentlyContinue
+)
+foreach ($shellFile in $forbiddenShellFiles) {
+    Write-Warning "Excluding forbidden shell utility from package: $($shellFile.FullName)"
+    Remove-Item -LiteralPath $shellFile.FullName -Force
 }
 
 # A portable Tabby data directory keeps configuration inside the MY2S package.
@@ -221,7 +224,7 @@ foreach ($app in $requiredApps) {
 Copy-Item -LiteralPath (Join-Path $bin "my2s.exe") -Destination (Join-Path $OutputDir "my2s.exe") -Force
 
 # Final package audit: no MSYS2/Cygwin runtime or shell compatibility executables.
-$forbiddenNames = @("msys-2.0.dll", "cygwin1.dll", "bash.exe", "mintty.exe")
+$forbiddenNames = @("msys-2.0.dll", "cygwin1.dll", "bash.exe", "busybox.exe", "busybox64.exe", "mintty.exe")
 foreach ($name in $forbiddenNames) {
     $found = Get-ChildItem -LiteralPath $OutputDir -Filter $name -File -Recurse -ErrorAction SilentlyContinue
     if ($found) { throw "Forbidden compatibility runtime file found in package: $($found[0].FullName)" }
