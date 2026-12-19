@@ -41,8 +41,9 @@ if (-not $ToolchainRoot) {
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } |
         Select-Object -Unique
 
-    $toolchainCandidate = foreach ($root in $searchRoots) {
-        Get-ChildItem -LiteralPath $root -Directory -Recurse -Filter "*llvm-mingw*" -ErrorAction SilentlyContinue |
+    $toolchainCandidate = $null
+    foreach ($root in $searchRoots) {
+        $toolchainCandidate = Get-ChildItem -LiteralPath $root -Directory -Recurse -Filter "*llvm-mingw*" -ErrorAction SilentlyContinue |
             Where-Object { Test-LlvmMinGwRoot $_.FullName } |
             Select-Object -First 1
         if ($toolchainCandidate) { break }
