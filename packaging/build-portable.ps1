@@ -2,11 +2,11 @@
 param(
     [string]$ToolchainRoot,
 
-    [Parameter(Mandatory = $true)]
+    # Optional compatibility input. This may point directly at LLVM-MinGW;
+    # CMake and Ninja are discovered independently from PATH.
     [string]$NativeToolsRoot,
 
     [string]$TabbyRoot,
-
     [string]$BuildDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "build"),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\MY2S"),
     [string]$IconPath
@@ -14,29 +14,89 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Locate a standalone LLVM-MinGW installation automatically when no path is supplied.
+function Test-LlvmMinGwRoot([string]$Path) {
+    if (-not $Path) { return $false }
+    $bin = Join-Path $Path "bin"
+    $hasC = (Test-Path (Join-Path $bin "clang.exe")) -or
+        (Test-Path (Join-Path $bin "x86_64-w64-mingw32-clang.exe"))
+    $hasCxx = (Test-Path (Join-Path $bin "clang++.exe")) -or
+        (Test-Path (Join-Path $bin "x86_64-w64-mingw32-clang++.exe"))
+    return ($hasC -and $hasCxx)
+}
+
+# Older versions prompted for NativeToolsRoot and users supplied the LLVM-MinGW
+# directory there. Continue accepting that input, but do not mistake it for
+# a GCC/CMake/Make bundle.
+if (-not $ToolchainRoot -and (Test-LlvmMinGwRoot $NativeToolsRoot)) {
+    $ToolchainRoot = $NativeToolsRoot
+    $NativeToolsRoot = $null
+}
 if (-not $ToolchainRoot) {
     $searchRoots = @(
         (Split-Path -Parent $PSScriptRoot),
+        (Join-Path $env:SystemDrive "Tools"),
+        (Join-Path $HOME "Tools"),
         $HOME,
-        (Join-Path $env:SystemDrive "\Tools"),
-        (Join-Path $env:SystemDrive "\"),
         $env:TEMP
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } |
         Select-Object -Unique
-    $toolchainCandidates = foreach ($root in $searchRoots) {
+
+    $toolchainCandidate = foreach ($root in $searchRoots) {
         Get-ChildItem -LiteralPath $root -Directory -Recurse -Filter "*llvm-mingw*" -ErrorAction SilentlyContinue |
-            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "bin\clang.exe") }
+            Where-Object { Test-LlvmMinGwRoot $_.FullName } |
+            Select-Object -First 1
+        if ($toolchainCandidate) { break }
     }
-    $toolchainCandidate = $toolchainCandidates | Select-Object -First 1
     if (-not $toolchainCandidate) {
-        throw "Could not find an LLVM-MinGW folder. Place it in C:\Tools or under your user/repository folder, or pass -ToolchainRoot."
+        throw "Could not find LLVM-MinGW. Pass -ToolchainRoot with the extracted LLVM-MinGW directory."
     }
     $ToolchainRoot = $toolchainCandidate.FullName
-    Write-Host "Found LLVM-MinGW: $ToolchainRoot" -ForegroundColor Green
 }
 $ToolchainRoot = (Resolve-Path -LiteralPath $ToolchainRoot).Path
-$NativeToolsRoot = (Resolve-Path -LiteralPath $NativeToolsRoot).Path
+if (-not (Test-LlvmMinGwRoot $ToolchainRoot)) {
+    throw "ToolchainRoot is not a recognized LLVM-MinGW directory: $ToolchainRoot"
+}
+
+$toolBin = Join-Path $ToolchainRoot "bin"
+$clangExe = @("clang.exe", "x86_64-w64-mingw32-clang.exe") |
+    ForEach-Object { Join-Path $toolBin $_ } |
+    Where-Object { Test-Path -LiteralPath $_ } |
+    Select-Object -First 1
+$clangxxExe = @("clang++.exe", "x86_64-w64-mingw32-clang++.exe") |
+    ForEach-Object { Join-Path $toolBin $_ } |
+    Where-Object { Test-Path -LiteralPath $_ } |
+    Select-Object -First 1
+if (-not $clangExe -or -not $clangxxExe) {
+    throw "LLVM-MinGW must provide both C and C++ Clang drivers in bin\."
+}
+foreach ($tool in @("ld.lld.exe", "llvm-ar.exe")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $toolBin $tool))) {
+        throw "LLVM-MinGW is missing bin\$tool."
+    }
+}
+$forbiddenToolchainRuntime = Get-ChildItem -LiteralPath $ToolchainRoot -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
+if ($forbiddenToolchainRuntime) {
+    throw "Toolchain contains msys-2.0.dll. MY2S must not package an MSYS runtime."
+}
+Write-Host "LLVM-MinGW: $ToolchainRoot" -ForegroundColor Green
+
+# MY2S is built with CMake + Ninja + Clang. LLVM-MinGW does not ship CMake,
+# Ninja, GNU Make, or GCC; discover the actual native build tools separately.
+$cmakeCommand = Get-Command cmake.exe -ErrorAction SilentlyContinue
+$ninjaCommand = Get-Command ninja.exe -ErrorAction SilentlyContinue
+if (-not $cmakeCommand) { throw "cmake.exe was not found on PATH. Install/use a native Windows CMake distribution." }
+if (-not $ninjaCommand) { throw "ninja.exe was not found on PATH. Install/use a native Windows Ninja executable." }
+$cmakeSource = (Resolve-Path -LiteralPath $cmakeCommand.Source).Path
+$ninjaSource = (Resolve-Path -LiteralPath $ninjaCommand.Source).Path
+$cmakeInstallRoot = Split-Path -Parent (Split-Path -Parent $cmakeSource)
+$cmakeShare = Join-Path $cmakeInstallRoot "share"
+$cmakeModules = @(Get-ChildItem -LiteralPath $cmakeShare -Directory -Filter "cmake*" -ErrorAction SilentlyContinue)
+if (-not $cmakeModules) {
+    throw "Could not locate CMake's share\cmake* modules beside $cmakeSource."
+}
+Write-Host "CMake: $cmakeSource" -ForegroundColor Green
+Write-Host "Ninja: $ninjaSource" -ForegroundColor Green
+
 if (-not $TabbyRoot) {
     $tabbyVersion = "1.0.238"
     $tabbyArchive = Join-Path $env:TEMP "tabby-$tabbyVersion-portable-x64.zip"
@@ -49,7 +109,9 @@ if (-not $TabbyRoot) {
         Write-Host "Reusing cached Tabby archive: $tabbyArchive" -ForegroundColor Green
     }
     $actualTabbyHash = (Get-FileHash -LiteralPath $tabbyArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualTabbyHash -ne $tabbySha256) { throw "Tabby portable archive SHA-256 mismatch. Delete the cached ZIP and rerun to download a clean copy." }
+    if ($actualTabbyHash -ne $tabbySha256) {
+        throw "Tabby portable archive SHA-256 mismatch. Delete the cached ZIP and rerun to download a clean copy."
+    }
     $tabbyExtract = Join-Path $env:TEMP "MY2S-Tabby-$tabbyVersion"
     $cachedTabbyExe = Get-ChildItem -LiteralPath $tabbyExtract -Filter "Tabby.exe" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cachedTabbyExe) {
@@ -65,33 +127,9 @@ if (-not $TabbyRoot) {
 } else {
     $TabbyRoot = (Resolve-Path -LiteralPath $TabbyRoot).Path
 }
+
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
-$toolBin = Join-Path $ToolchainRoot "bin"
-
-# The portable environment must not contain an MSYS/Cygwin runtime.
-foreach ($tool in @("clang.exe", "clang++.exe", "ld.lld.exe", "llvm-ar.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $toolBin $tool))) {
-        throw ("Standalone LLVM-MinGW is missing bin\{0}: {1}" -f $tool, $ToolchainRoot)
-    }
-}
-$forbidden = Get-ChildItem -LiteralPath $ToolchainRoot -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
-if ($forbidden) { throw "Toolchain contains msys-2.0.dll. MY2S must not package an MSYS runtime." }
-
-$nativeLayout = @{
-    CMake = Join-Path $NativeToolsRoot "cmake"
-    Make  = Join-Path $NativeToolsRoot "make"
-    GCC   = Join-Path $NativeToolsRoot "gcc"
-}
-$cmakeExe = Join-Path $nativeLayout.CMake "bin\cmake.exe"
-$makeExe = Join-Path $nativeLayout.Make "bin\make.exe"
-$gccExe = Join-Path $nativeLayout.GCC "bin\gcc.exe"
-$gxxExe = Join-Path $nativeLayout.GCC "bin\g++.exe"
-foreach ($required in @($cmakeExe, $makeExe, $gccExe, $gxxExe)) {
-    if (-not (Test-Path -LiteralPath $required)) {
-        throw "Native tools bundle is incomplete. Expected cmake\bin\cmake.exe, make\bin\make.exe, gcc\bin\gcc.exe and gcc\bin\g++.exe under $NativeToolsRoot. Git is optional and is not bundled."
-    }
-}
 $tabbyExe = Join-Path $TabbyRoot "Tabby.exe"
 if (-not (Test-Path -LiteralPath $tabbyExe)) {
     throw "TabbyRoot must be the extracted Tabby portable-x64 folder containing Tabby.exe."
@@ -110,25 +148,37 @@ $cacheText = Get-Content -LiteralPath $cache -Raw
 if ($cacheText -notmatch "MY2S_STATIC_WINDOWS_RUNTIME:BOOL=ON") {
     throw "Reconfigure MY2S with -DMY2S_STATIC_WINDOWS_RUNTIME=ON and rebuild before packaging."
 }
+if ($cacheText -notmatch "CMAKE_GENERATOR:INTERNAL=Ninja") {
+    throw "This portable build script expects the MY2S build directory to use the Ninja generator."
+}
 
 if (Test-Path -LiteralPath $OutputDir) { Remove-Item -LiteralPath $OutputDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
-& $cmakeExe --install $BuildDir --prefix $OutputDir
+& $cmakeSource --install $BuildDir --prefix $OutputDir
 if ($LASTEXITCODE -ne 0) { throw "CMake install failed with exit code $LASTEXITCODE." }
 
-Copy-Item -LiteralPath $ToolchainRoot -Destination (Join-Path $OutputDir "toolchain") -Recurse -Force
+# Bundle only the native build tools actually used by this project.
 $runtimeTools = Join-Path $OutputDir "runtime\tools"
-New-Item -ItemType Directory -Force -Path $runtimeTools | Out-Null
-foreach ($name in @("cmake", "make", "gcc")) {
-    Copy-Item -LiteralPath $nativeLayout[$name.Substring(0,1).ToUpper()+$name.Substring(1)] -Destination (Join-Path $runtimeTools $name) -Recurse -Force
+$cmakeBin = Join-Path $runtimeTools "cmake\bin"
+$cmakeShareDestination = Join-Path $runtimeTools "cmake\share"
+$ninjaBin = Join-Path $runtimeTools "ninja\bin"
+$toolchainDestination = Join-Path $OutputDir "toolchain"
+New-Item -ItemType Directory -Force -Path $cmakeBin, $cmakeShareDestination, $ninjaBin | Out-Null
+Copy-Item -LiteralPath $cmakeSource -Destination (Join-Path $cmakeBin "cmake.exe") -Force
+foreach ($moduleDirectory in $cmakeModules) {
+    Copy-Item -LiteralPath $moduleDirectory.FullName -Destination $cmakeShareDestination -Recurse -Force
 }
+Copy-Item -LiteralPath $ninjaSource -Destination (Join-Path $ninjaBin "ninja.exe") -Force
+Copy-Item -LiteralPath $ToolchainRoot -Destination $toolchainDestination -Recurse -Force
 
-# Reject MSYS/Cygwin runtime payloads rather than quietly shipping another MSYS-based shell.
-$runtimeDlls = Get-ChildItem -LiteralPath $runtimeTools -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
-if ($runtimeDlls) { throw "NativeToolsRoot contains msys-2.0.dll ($($runtimeDlls[0].FullName)). Supply a genuinely native Windows tools bundle." }
-$bashFiles = Get-ChildItem -LiteralPath $runtimeTools -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
-if ($bashFiles) { throw "NativeToolsRoot contains bash.exe. MY2S does not bundle Bash." }
+# Reject compatibility runtimes. In particular, never add BusyBox/Bash back.
+$runtimeDlls = Get-ChildItem -LiteralPath $OutputDir -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
+if ($runtimeDlls) { throw "Package contains msys-2.0.dll: $($runtimeDlls[0].FullName)" }
+$cygwinDlls = Get-ChildItem -LiteralPath $OutputDir -Filter "cygwin1.dll" -File -Recurse -ErrorAction SilentlyContinue
+if ($cygwinDlls) { throw "Package contains cygwin1.dll: $($cygwinDlls[0].FullName)" }
+$bashFiles = Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
+if ($bashFiles) { throw "Package contains bash.exe. MY2S does not bundle Bash or BusyBox." }
 
 $tabbyDestination = Join-Path $OutputDir "terminal"
 New-Item -ItemType Directory -Force -Path $tabbyDestination | Out-Null
@@ -158,10 +208,9 @@ foreach ($app in $requiredApps) {
         throw "Expected application executable was not installed: bin\$app"
     }
 }
-$rootLauncher = Join-Path $OutputDir "my2s.exe"
-Copy-Item -LiteralPath (Join-Path $bin "my2s.exe") -Destination $rootLauncher -Force
+Copy-Item -LiteralPath (Join-Path $bin "my2s.exe") -Destination (Join-Path $OutputDir "my2s.exe") -Force
 
-# Final package audit: no MSYS2/Cygwin runtime or Bash/Mintty executable may ship.
+# Final package audit: no MSYS2/Cygwin runtime or shell compatibility executables.
 $forbiddenNames = @("msys-2.0.dll", "cygwin1.dll", "bash.exe", "mintty.exe")
 foreach ($name in $forbiddenNames) {
     $found = Get-ChildItem -LiteralPath $OutputDir -Filter $name -File -Recurse -ErrorAction SilentlyContinue
@@ -172,7 +221,7 @@ if (-not (Test-Path -LiteralPath $tabbyExe)) { throw "Tabby was not staged corre
 Write-Host ""
 Write-Host "Portable MY2S package staged at: $OutputDir" -ForegroundColor Green
 Write-Host "Terminal: bundled portable Tabby; MYSH is its configured default shell." -ForegroundColor Green
-Write-Host "Native tools: CMake, GNU Make, GCC/G++, and LLVM-MinGW Clang/Clang++. Git is not bundled." -ForegroundColor Green
-Write-Host "MSYS2, Cygwin, Bash, and Mintty runtime files: none." -ForegroundColor Green
+Write-Host "Native tools: CMake, Ninja, and LLVM-MinGW Clang/Clang++." -ForegroundColor Green
+Write-Host "MSYS2, Cygwin, Bash, BusyBox, and Mintty runtime files: none." -ForegroundColor Green
 Write-Host "Custom Tabby icon: $IconPath" -ForegroundColor Green
 Write-Host "Test the package on a clean Windows x64 machine before creating MY2S-Setup.exe."
