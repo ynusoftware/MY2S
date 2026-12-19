@@ -173,13 +173,13 @@ foreach ($moduleDirectory in $cmakeModules) {
 Copy-Item -LiteralPath $ninjaSource -Destination (Join-Path $ninjaBin "ninja.exe") -Force
 Copy-Item -LiteralPath $ToolchainRoot -Destination $toolchainDestination -Recurse -Force
 
-# Reject compatibility runtimes. In particular, never add BusyBox/Bash back.
+# Reject MSYS2/Cygwin runtime DLLs immediately. Bash is handled after all
+# package sources have been staged so an incidental copy can be removed and
+# its exact origin in the staged tree is reported instead of aborting packaging.
 $runtimeDlls = Get-ChildItem -LiteralPath $OutputDir -Filter "msys-2.0.dll" -File -Recurse -ErrorAction SilentlyContinue
 if ($runtimeDlls) { throw "Package contains msys-2.0.dll: $($runtimeDlls[0].FullName)" }
 $cygwinDlls = Get-ChildItem -LiteralPath $OutputDir -Filter "cygwin1.dll" -File -Recurse -ErrorAction SilentlyContinue
 if ($cygwinDlls) { throw "Package contains cygwin1.dll: $($cygwinDlls[0].FullName)" }
-$bashFiles = Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue
-if ($bashFiles) { throw "Package contains bash.exe. MY2S does not bundle Bash or BusyBox." }
 
 $tabbyDestination = Join-Path $OutputDir "terminal"
 New-Item -ItemType Directory -Force -Path $tabbyDestination | Out-Null
@@ -190,6 +190,15 @@ $tabbyExe = Join-Path $tabbyDestination "Tabby.exe"
 $dataDir = Join-Path $tabbyDestination "data"
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 Copy-Item -LiteralPath $IconPath -Destination (Join-Path $tabbyDestination "MY2S.ico") -Force
+
+# MY2S does not ship Bash. Some upstream tool distributions may contain an
+# incidental bash.exe; strip any such file from the staged package and report
+# its path so the source can be identified without ever shipping it.
+$bashFiles = @(Get-ChildItem -LiteralPath $OutputDir -Filter "bash.exe" -File -Recurse -ErrorAction SilentlyContinue)
+foreach ($bashFile in $bashFiles) {
+    Write-Warning "Excluding forbidden Bash executable from package: $($bashFile.FullName)"
+    Remove-Item -LiteralPath $bashFile.FullName -Force
+}
 
 # A portable Tabby data directory keeps configuration inside the MY2S package.
 # The MYSH profile itself is written by my2s.exe at launch so it survives relocation.
